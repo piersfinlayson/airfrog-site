@@ -823,6 +823,16 @@ class Session {
 }
 
 /**
+ * Runs fn in a later task, after every function queued before it. Chrome
+ * delays a setTimeout nested 5 deep to at least 4 ms, so timers set in order
+ * can run out of order.
+ */
+function inOrder(queue, fn) {
+    queue.push(fn);
+    setTimeout(() => queue.shift()(), 0);
+}
+
+/**
  * A browser WebSocket connected to fakes by host. Install it as
  * globalThis.WebSocket.
  */
@@ -835,13 +845,15 @@ export class FakeWebSocket {
         this.readyState = 0;
         this.binaryType = 'blob';
         this.onopen = this.onmessage = this.onclose = this.onerror = null;
+        this.toPage = [];
+        this.toFake = [];
         const fake = FakeWebSocket.hosts.get(new URL(url).host);
         setTimeout(() => {
             this.session = fake?.connect(
-                (bytes) => setTimeout(() => this.readyState === 1 && this.onmessage?.({
+                (bytes) => inOrder(this.toPage, () => this.readyState === 1 && this.onmessage?.({
                     data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
-                }), 0),
-                (code, reason) => setTimeout(() => this.closed(code, reason), 0));
+                })),
+                (code, reason) => inOrder(this.toPage, () => this.closed(code, reason)));
             if (!this.session) {
                 this.readyState = 3;
                 this.onerror?.({});
@@ -857,14 +869,14 @@ export class FakeWebSocket {
     send(data) {
         if (this.readyState !== 1) throw new Error('not open');
         const copy = new Uint8Array(data).slice();
-        setTimeout(() => this.session.receive(copy), 0);
+        inOrder(this.toFake, () => this.session.receive(copy));
     }
 
     close(code) {
         if (this.readyState > 1) return;
         this.readyState = 2;
         this.session?.ended();
-        setTimeout(() => this.closed(code ?? 1005, ''), 0);
+        inOrder(this.toPage, () => this.closed(code ?? 1005, ''));
     }
 
     closed(code, reason) {
