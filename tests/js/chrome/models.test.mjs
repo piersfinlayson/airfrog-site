@@ -9,7 +9,7 @@
 // serial port, a fake esptool-js and signed manifests made with airfrog-v2's
 // test key. After Connect the Model select lists the released models whose
 // MCU and PSRAM match the board, Release lists the selected model's
-// releases and selects the latest, and Keep current firmware checks the model
+// releases and selects the latest, and Retain existing checks the model
 // of the firmware on the board before anything on the board changes.
 //
 // Usage: ci/test-commissioning.sh writes build/test-deps/schema. Then
@@ -86,13 +86,16 @@ function served() {
 
 // Whether the Airfrog manifest answers.
 let manifestDown = false;
+// While set, the Airfrog manifest is answered once this promise resolves.
+let manifestHeld = null;
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x').pathname;
   if (manifestDown && url.startsWith('/airfrog.json')) {
     res.writeHead(404).end();
     return;
   }
+  if (url.startsWith('/airfrog.json')) await manifestHeld;
   const send = (body, type) => res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(body);
   const bodies = served();
   if (url === '/__release/setup.js') return send(fs.readFileSync(OLD_SETUP), 'text/javascript');
@@ -130,6 +133,9 @@ async function connected(board) {
   await page.until(`!document.getElementById('connect').disabled`);
   await page.eval(`document.getElementById('connect').click()`);
   await page.until(`document.getElementById('connect-pill').textContent === 'Connected'`);
+  // The release list loads in the background and can arrive after Connect
+  await page.until(`document.getElementById('release').options.length > 0
+    || document.getElementById('firmware-msg').textContent !== ''`);
   return page;
 }
 
@@ -140,7 +146,7 @@ const state = (page) => page.eval(`({
   releases: [...document.getElementById('release').options].map((o) => o.textContent),
   release: document.getElementById('release').selectedOptions[0]?.textContent ?? null,
   install: !document.getElementById('install').disabled,
-  keep: !document.getElementById('keep').disabled,
+  retain: !document.getElementById('retain').disabled,
   message: document.getElementById('firmware-msg').textContent })`);
 const calls = (page) => page.eval('window.__calls');
 const choose = (page, text) => page.eval(`(() => { const s = document.getElementById('model');
@@ -159,8 +165,29 @@ try {
     await page.navigate(`${origin}/commissioning/`);
     await page.until(`document.getElementById('release').options.length === 0`);
     const s = await state(page);
-    check(s.models.length === 0 && s.modelDisabled && !s.install && !s.keep,
-      `before Connect the Model select is empty and disabled, Install and Keep are disabled (${JSON.stringify(s)})`);
+    check(s.models.length === 0 && s.modelDisabled && !s.install && !s.retain,
+      `before Connect the Model select is empty and disabled, Install and Retain existing are disabled (${JSON.stringify(s)})`);
+  }
+
+  // While the release list loads, Install firmware and Retain existing are disabled.
+  {
+    let release;
+    manifestHeld = new Promise((r) => { release = r; });
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+    const page = await cdp.attach(targetId);
+    await page.call('Page.addScriptToEvaluateOnNewDocument', { source: fakeSerial(boardOf('ESP32-C3', C3, 1)) });
+    await page.navigate(`${origin}/commissioning/`);
+    await page.until(`!document.getElementById('connect').disabled`);
+    await page.eval(`document.getElementById('connect').click()`);
+    await page.until(`document.getElementById('connect-pill').textContent === 'Connected'`);
+    let s = await state(page);
+    check(s.model === 'Mini' && s.releases.length === 0 && !s.install && !s.retain,
+      `while the release list loads, Install firmware and Retain existing are disabled (${JSON.stringify(s)})`);
+    manifestHeld = null;
+    release();
+    await page.until(`document.getElementById('release').options.length > 0`);
+    s = await state(page);
+    check(s.install && s.retain, `once it has loaded, both are enabled (${JSON.stringify(s)})`);
   }
 
   // An ESP32-C3: Mini and Mini v2, lowest number first, Mini selected.
@@ -169,34 +196,34 @@ try {
     let s = await state(page);
     check(s.models.join() === 'Mini,Mini v2' && s.model === 'Mini' && !s.modelDisabled,
       `C3: Model lists Mini then Mini v2 and selects Mini (${JSON.stringify(s)})`);
-    check(s.releases.length === 1 && /0\.2\.0/.test(s.releases[0]) && s.install && s.keep && s.message === '',
-      `C3: Release lists Mini's release, Install and Keep are enabled (${JSON.stringify(s)})`);
+    check(s.releases.length === 1 && /0\.2\.0/.test(s.releases[0]) && s.install && s.retain && s.message === '',
+      `C3: Release lists Mini's release, Install and Retain existing are enabled (${JSON.stringify(s)})`);
 
     await choose(page, 'Mini v2');
     s = await state(page);
     check(s.model === 'Mini v2' && s.releases.length === 2 && /0\.4\.0/.test(s.releases[0]) && /0\.3\.0/.test(s.releases[1])
-      && /0\.3\.0/.test(s.release) && s.install && s.keep,
+      && /0\.3\.0/.test(s.release) && s.install && s.retain,
       `C3: choosing Mini v2 lists its releases and selects the latest, which isn't the highest (${JSON.stringify(s)})`);
 
-    // Keep with the firmware of Mini v2 chosen and Mini on the board stops before anything changes.
-    await page.eval(`document.getElementById('keep').click()`);
+    // Retain existing with the firmware of Mini v2 chosen and Mini on the board stops before anything changes.
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent !== ''`);
     s = await state(page);
     check(s.message === 'Airfrog firmware is for Mini, not Mini v2.',
-      `C3: Keep with Mini v2 chosen and Mini on the board stops (${s.message})`);
+      `C3: Retain existing with Mini v2 chosen and Mini on the board stops (${s.message})`);
     let c = await calls(page);
     check(c.includes('readFlash') && !c.some((x) => /^(eraseFlash|writeFlash|port\.open|port\.close)/.test(x)),
       `C3: it only read the flash (${c.join(', ')})`);
-    check(s.keep && s.install, 'C3: Install and Keep are enabled again');
+    check(s.retain && s.install, 'C3: Install and Retain existing are enabled again');
 
-    // Keep with Mini chosen and Mini on the board reads the flash first, then starts the firmware.
+    // Retain existing with Mini chosen and Mini on the board reads the flash first, then starts the firmware.
     await choose(page, 'Mini');
-    await page.eval(`window.__calls.length = 0; document.getElementById('keep').click()`);
+    await page.eval(`window.__calls.length = 0; document.getElementById('retain').click()`);
     await page.until(`window.__calls.includes('port.open')`);
     c = await calls(page);
     check(c.indexOf('readFlash') >= 0 && c.indexOf('readFlash') < c.indexOf('port.open')
       && !c.some((x) => /^(eraseFlash|writeFlash)/.test(x)),
-      `C3: Keep with Mini chosen reads the flash before starting the firmware (${c.join(', ')})`);
+      `C3: Retain existing with Mini chosen reads the flash before starting the firmware (${c.join(', ')})`);
     check(page.console.every((l) => !l.startsWith('EXCEPTION')), `C3: no exceptions ${page.console.join(' | ')}`);
   }
 
@@ -207,7 +234,7 @@ try {
     const page = await connected(boardOf('ESP32-C3', C3, 1));
     latest = LATEST;
     let s = await state(page);
-    check(s.releases.length === 1 && s.release === null && !s.install && s.keep && s.message === '',
+    check(s.releases.length === 1 && s.release === null && !s.install && s.retain && s.message === '',
       `without a latest release none is selected and Install is disabled (${JSON.stringify(s)})`);
     await page.eval(`(() => { const r = document.getElementById('release'); r.selectedIndex = 0;
       r.dispatchEvent(new Event('change')); return true; })()`);
@@ -215,36 +242,36 @@ try {
     check(/0\.2\.0/.test(s.release) && s.install, `choosing the release enables Install (${JSON.stringify(s)})`);
   }
 
-  // Keep after the firmware ran connects again, perhaps to another board. The fake serial port
-  // doesn't answer, so the first Keep ends with the HELLO timeout over serial.
+  // Retain existing after the firmware ran connects again, perhaps to another board. The fake serial port
+  // doesn't answer, so the first Retain existing ends with the HELLO timeout over serial.
   {
     const page = await connected(boardOf('ESP32-C3', C3, 1));
-    await page.eval(`document.getElementById('keep').click()`);
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent.startsWith(${JSON.stringify(COMMISSIONING_FIRMWARE.NO_SERIAL_RESPONSE)})`, 40000);
     await page.eval(`window.__calls.length = 0; window.__board.name = 'ESP32-S3'; window.__board.features = ['WiFi'];
-      document.getElementById('keep').click()`);
+      document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent === 'Airfrog model not recognised.'`);
     let s = await state(page);
-    check(s.models.length === 0 && !s.install && !s.keep, `Keep connects again, to a board that matches no model (${JSON.stringify(s)})`);
+    check(s.models.length === 0 && !s.install && !s.retain, `Retain existing connects again, to a board that matches no model (${JSON.stringify(s)})`);
     check(!(await calls(page)).includes('port.open'), 'then the firmware isn\'t started');
     await page.eval(`window.__board.name = 'ESP32-C3'; window.__board.features = ['WiFi']; document.getElementById('connect').click()`);
     await page.until(`document.getElementById('model').options.length === 2`);
-    await page.eval(`window.__calls.length = 0; document.getElementById('keep').click()`);
+    await page.eval(`window.__calls.length = 0; document.getElementById('retain').click()`);
     await page.until(`window.__calls.includes('port.open')`);
-    check(true, 'Connect again, to a C3 with Mini, lists the models and Keep starts the firmware');
+    check(true, 'Connect again, to a C3 with Mini, lists the models and Retain existing starts the firmware');
   }
 
-  // Keep connects again to a board that still matches a model, but not the selected one.
+  // Retain existing connects again to a board that still matches a model, but not the selected one.
   {
     const page = await connected(boardOf('ESP32-S3', S3_PSRAM, 2));
-    await page.eval(`document.getElementById('keep').click()`);
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent.startsWith(${JSON.stringify(COMMISSIONING_FIRMWARE.NO_SERIAL_RESPONSE)})`, 40000);
     await page.eval(`window.__calls.length = 0; window.__board.name = 'ESP32-C3'; window.__board.features = ['WiFi'];
-      document.getElementById('keep').click()`);
+      document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent === 'Airfrog board changed. Check the model.'`);
     const s = await state(page);
-    check(s.models.join() === 'Mini,Mini v2' && s.model === 'Mini' && s.keep && !(await calls(page)).includes('port.open'),
-      `Keep connects again to a C3 where Pro was selected: the board changed, Model lists the C3's (${JSON.stringify(s)})`);
+    check(s.models.join() === 'Mini,Mini v2' && s.model === 'Mini' && s.retain && !(await calls(page)).includes('port.open'),
+      `Retain existing connects again to a C3 where Pro was selected: the board changed, Model lists the C3's (${JSON.stringify(s)})`);
   }
 
   // A failed write leaves the board unconnected, so Model can't be chosen.
@@ -255,7 +282,7 @@ try {
     await page.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Install').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent.startsWith('Firmware write failed.')`, 15000);
     const s = await state(page);
-    check(s.modelDisabled && !s.install && !s.keep, `after a failed write Model, Install and Keep are disabled (${JSON.stringify(s)})`);
+    check(s.modelDisabled && !s.install && !s.retain, `after a failed write Model, Install and Retain existing are disabled (${JSON.stringify(s)})`);
   }
 
   // The failure to load the manifest is still displayed after Connect.
@@ -264,21 +291,21 @@ try {
     const page = await connected(boardOf('ESP32-C3', C3, 1));
     manifestDown = false;
     const s = await state(page);
-    check(/^Release list download failed/.test(s.message) && !s.install && s.keep,
-      `the manifest's failure stays after Connect (${JSON.stringify(s)})`);
+    check(/^Release list download failed/.test(s.message) && !s.install && !s.retain,
+      `the manifest's failure stays after Connect, and Install firmware and Retain existing are disabled (${JSON.stringify(s)})`);
   }
 
-  // Keep with a flash that holds a model the schema doesn't name, and with a blank flash.
+  // Retain existing with a flash that holds a model the schema doesn't name, and with a blank flash.
   {
     const page = await connected(boardOf('ESP32-C3', C3, 7));
-    await page.eval(`document.getElementById('keep').click()`);
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent !== ''`);
     const s = await state(page);
     check(s.message === 'Airfrog firmware is for Model 7, not Mini.', `an unnamed model on the board (${s.message})`);
   }
   {
     const page = await connected(boardOf('ESP32-C3', C3));
-    await page.eval(`document.getElementById('keep').click()`);
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`document.getElementById('firmware-msg').textContent !== ''`);
     const s = await state(page);
     check(s.message === 'Airfrog firmware not found. Select Install firmware.', `a blank flash (${s.message})`);
@@ -298,12 +325,12 @@ try {
   {
     const page = await connected(boardOf('ESP32-S3', S3_PSRAM, 2));
     const s = await state(page);
-    check(s.models.join() === 'Pro' && s.model === 'Pro' && s.releases.length === 0 && !s.install && s.keep
+    check(s.models.join() === 'Pro' && s.model === 'Pro' && s.releases.length === 0 && !s.install && s.retain
       && s.message === 'No Pro firmware released.', `S3 with PSRAM: Pro without releases (${JSON.stringify(s)})`);
-    await page.eval(`document.getElementById('keep').click()`);
+    await page.eval(`document.getElementById('retain').click()`);
     await page.until(`window.__calls.includes('readFlash')`);
     const c = await calls(page);
-    check(!c.some((x) => /^(eraseFlash|writeFlash)/.test(x)), `S3 with PSRAM: Keep only reads (${c.join(', ')})`);
+    check(!c.some((x) => /^(eraseFlash|writeFlash)/.test(x)), `S3 with PSRAM: Retain existing only reads (${c.join(', ')})`);
   }
 
   // The setup module of a firmware release adds its stylesheet, written for a whole page, unless the
@@ -356,9 +383,9 @@ try {
   {
     const page = await connected(boardOf('ESP32-S3', ['WiFi'], 2));
     const s = await state(page);
-    check(s.models.length === 0 && s.modelDisabled && !s.install && !s.keep && s.releases.length === 0
+    check(s.models.length === 0 && s.modelDisabled && !s.install && !s.retain && s.releases.length === 0
       && s.message === 'Airfrog model not recognised.',
-      `S3 without PSRAM: model not recognised, Install and Keep disabled (${JSON.stringify(s)})`);
+      `S3 without PSRAM: model not recognised, Install and Retain existing disabled (${JSON.stringify(s)})`);
   }
 
   // The warning card shown for a browser without Web Serial lines up with the cards below it.

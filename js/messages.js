@@ -726,9 +726,9 @@ export const COMMISSIONING_CONNECT = {
 export const COMMISSIONING_FIRMWARE = {
     RELEASE: 'Release',
     INSTALL_FIRMWARE: 'Install firmware',
-    INSTALL_TIP: 'Erases the Airfrog flash, settings included, and writes the release.',
-    KEEP: 'Keep current firmware',
-    KEEP_TIP: 'Starts the current Airfrog firmware and keeps the settings.',
+    INSTALL_TIP: 'Installs the selected release and erases settings.',
+    RETAIN: 'Retain existing',
+    RETAIN_TIP: "Leaves the Airfrog's firmware and settings unchanged.",
     CONFIRM_INSTALL: (version) => `Install firmware ${version}? The Airfrog settings are erased.`,
     /** CONFIRM_INSTALL's button. */
     INSTALL: 'Install',
@@ -744,34 +744,34 @@ export const COMMISSIONING_FIRMWARE = {
     DOWNLOAD_TIMED_OUT: (download) => `${download} download failed (timed out).`,
     DOWNLOAD_CORRUPT: (download) => `${download} download corrupt.`,
     FLASH_SIZE_DIFFERS: "Release flash size doesn't match the Airfrog flash size.",
-    RELEASE_LIST_NOT_LOADED: 'Release list not loaded.',
     RELOAD: 'Reload the page to try again.',
     /** No released model has the connected board's MCU and PSRAM. */
     NOT_RECOGNISED: 'Airfrog model not recognised.',
     NO_RELEASES: (model) => `No ${model} firmware released.`,
-    /** Keep current firmware. Both are model names. */
+    /** Retain existing. Both are model names. */
     WRONG_FIRMWARE: (installed, model) => `Airfrog firmware is for ${installed}, not ${model}.`,
     /**
-     * Install firmware or Keep current firmware connected again, to a board
-     * the selected model doesn't run on. Model lists the new board's models.
+     * Install firmware or Retain existing connected again, to a board the
+     * selected model doesn't run on. Model lists the new board's models.
      */
     BOARD_CHANGED: 'Airfrog board changed. Check the model.',
-    /** Keep current firmware. The board's flash is blank or the firmware can't be read. */
+    /** Retain existing. The board's flash is blank or the firmware can't be read. */
     FIRMWARE_NOT_FOUND: 'Airfrog firmware not found.',
     ERASING: 'Erasing Airfrog flash…',
     INSTALLING: (version) => `Installing firmware ${version}…`,
     /** With esptool-js's error. */
     WRITE_FAILED: (reason) => `Firmware write failed. ${reason}`,
     CONNECT_TO_RESTART: 'Select Connect to start again.',
-    INSTALL_TO_RETRY: 'Select Install firmware to try again, or choose another release.',
     STARTING: 'Starting Airfrog…',
     NOT_RELEASED: (version) => `Firmware ${version} not a published release.`,
     SELECT_INSTALL: 'Select Install firmware.',
     NOT_SUPPORTED: (release) => `Release ${release} not supported by this page.`,
     READING_SETTINGS: 'Reading Airfrog settings…',
-    KEEP_TO_RETRY: 'Select Keep current firmware to try again.',
+    /** button is INSTALL_FIRMWARE or RETAIN, whichever failed. */
+    SELECT_AGAIN: (button) => `Select ${button} again.`,
     NO_SERIAL_RESPONSE: 'No response from Airfrog over serial.',
-    CHECK_TX: 'Check adapter TX to J2 RX, then select Keep current firmware.',
+    /** After a serial timeout. button is INSTALL_FIRMWARE or RETAIN, whichever failed. */
+    CHECK_SERIAL_WIRING: (button) => `Check serial adapter wiring, then select ${button} again.`,
     SERIAL_FAILED: (reason) => `Serial port failed. ${reason}`,
     CHECK_ADAPTER: 'Check the adapter is plugged in, then select Connect.',
 };

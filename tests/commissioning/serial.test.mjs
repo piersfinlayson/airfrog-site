@@ -83,14 +83,14 @@ test('scans over serial', async () => {
   });
 });
 
-test('HELLO unanswered, with the J2 wiring as the next step', async () => {
+test('HELLO unanswered, with the serial adapter wiring as the next step', async () => {
   await assert.rejects(session({ ignoreHellos: Infinity }, ({ serial }) => serial.hello({ interval: 10, timeout: 100 })),
     (e) => {
       assert.ok(e instanceof HelloTimeoutError && e instanceof TimeoutError);
       assert.equal(e.message, 'No response from Airfrog firmware after 0.1 s.');
       assert.equal(e.fake.commands.length, 0);
-      assert.deepEqual(explainStart(e, MODULE), ['No response from Airfrog over serial.',
-        'Check adapter TX to J2 RX, then select Keep current firmware.']);
+      assert.deepEqual(explainStart(e, MODULE, 'Install firmware'), ['No response from Airfrog over serial.',
+        'Check serial adapter wiring, then select Install firmware again.']);
       return true;
     });
 });
@@ -102,8 +102,8 @@ test('a command unanswered', async () => {
   }), (e) => {
     assert.ok(e instanceof TimeoutError && !(e instanceof HelloTimeoutError));
     assert.equal(e.message, 'No response from Airfrog over serial (hostname save).');
-    assert.deepEqual(explainStart(e, MODULE), ['No response from Airfrog over serial (hostname save).',
-      'Select Keep current firmware to try again.']);
+    assert.deepEqual(explainStart(e, MODULE, 'Retain existing'), ['No response from Airfrog over serial (hostname save).',
+      'Select Retain existing again.']);
     return true;
   });
 });

@@ -14,12 +14,13 @@ export function sentence(e) {
 
 // An error starting Airfrog's firmware and reading its settings. setup is
 // Airfrog's internal JS setup module, whose serial client's errors these are.
-export function explainStart(err, setup) {
+// button is the label of the button selected.
+export function explainStart(err, setup, button) {
   if (setup && err instanceof setup.HelloTimeoutError) {
-    return [COMMISSIONING_FIRMWARE.NO_SERIAL_RESPONSE, COMMISSIONING_FIRMWARE.CHECK_TX];
+    return [COMMISSIONING_FIRMWARE.NO_SERIAL_RESPONSE, COMMISSIONING_FIRMWARE.CHECK_SERIAL_WIRING(button)];
   }
   if (err instanceof DOMException || (setup && err instanceof setup.ClosedError)) {
     return [COMMISSIONING_FIRMWARE.SERIAL_FAILED(sentence(err)), COMMISSIONING_FIRMWARE.CHECK_ADAPTER];
   }
-  return [sentence(err), COMMISSIONING_FIRMWARE.KEEP_TO_RETRY];
+  return [sentence(err), COMMISSIONING_FIRMWARE.SELECT_AGAIN(button)];
 }

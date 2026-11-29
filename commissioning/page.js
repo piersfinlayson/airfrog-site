@@ -120,7 +120,7 @@ function refresh() {
   $('model').disabled = running || !chip || !model;
   $('release').disabled = running || !releases.length;
   $('install').disabled = running || !chip || !$('release').value;
-  $('keep').disabled = running || !chip || !model;
+  $('retain').disabled = running || !chip || !model || !firmware;
 }
 
 // Install firmware's confirmation.
@@ -295,7 +295,7 @@ function chooseModel() {
   refresh();
 }
 
-// Installing or keeping the firmware
+// Installing or retaining the firmware
 
 async function flash() {
   const release = releases[$('release').value];
@@ -340,12 +340,8 @@ async function runningFirmware() {
 // Opens the port for serial and resets Airfrog into its firmware: RTS holds EN
 // low while DTR keeps IO0 high. Then reads the firmware's version and runs
 // Airfrog's internal JS setup module from that release over serial, which reads
-// Airfrog's settings.
-async function startFirmware() {
-  if (!firmware) {
-    fail('firmware', [COMMISSIONING_FIRMWARE.RELEASE_LIST_NOT_LOADED, COMMISSIONING_FIRMWARE.RELOAD]);
-    return;
-  }
+// Airfrog's settings. button is the label of the button selected.
+async function startFirmware(button) {
   say('firmware', COMMISSIONING_FIRMWARE.STARTING);
   progress('firmware', null);
   await closePort();
@@ -374,9 +370,9 @@ async function startFirmware() {
     await setup.mountSerial($('setup'), new setup.SerialTransport(serial, hello), { onRender: showDone });
   } catch (err) {
     await closePort();
-    fail('firmware', err instanceof ReleaseError ? [sentence(err), COMMISSIONING_FIRMWARE.KEEP_TO_RETRY]
+    fail('firmware', err instanceof ReleaseError ? [sentence(err), COMMISSIONING_FIRMWARE.SELECT_AGAIN(button)]
       : explainStart(err, { HelloTimeoutError: setup?.HelloTimeoutError ?? HelloTimeoutError,
-        ClosedError: setup?.ClosedError ?? ClosedError }));
+        ClosedError: setup?.ClosedError ?? ClosedError }, button));
     return;
   }
   pill('firmware', versionText(fw.version, fw.commit));
@@ -427,7 +423,7 @@ async function connectAgain() {
   return false;
 }
 
-// Shows a failure of Install firmware or Keep current firmware. retry is the
+// Shows a failure of Install firmware or Retain existing. retry is the
 // next step after a failure that leaves the board connected.
 async function failed(err, retry) {
   if (err instanceof ConnectError) {
@@ -457,10 +453,10 @@ async function install() {
       if (!await connectAgain()) return;
       await flash();
     } catch (err) {
-      await failed(err, COMMISSIONING_FIRMWARE.INSTALL_TO_RETRY);
+      await failed(err, COMMISSIONING_FIRMWARE.SELECT_AGAIN(COMMISSIONING_FIRMWARE.INSTALL_FIRMWARE));
       return;
     }
-    await startFirmware();
+    await startFirmware(COMMISSIONING_FIRMWARE.INSTALL_FIRMWARE);
   } finally {
     setRunning(false);
   }
@@ -473,10 +469,10 @@ function askInstall() {
     COMMISSIONING_FIRMWARE.INSTALL, install);
 }
 
-// Keep current firmware starts the firmware on the board after checking, over
-// the ROM loader and before anything on the board changes, that it is the
-// selected model's.
-async function keep() {
+// Retain existing starts the firmware on the board after checking, over the
+// ROM loader and before anything on the board changes, that it is the selected
+// model's.
+async function retain() {
   stopFirmware();
   setRunning(true);
   try {
@@ -484,10 +480,10 @@ async function keep() {
       if (!await connectAgain()) return;
       await checkInstalled(loader, model);
     } catch (err) {
-      await failed(err, COMMISSIONING_FIRMWARE.KEEP_TO_RETRY);
+      await failed(err, COMMISSIONING_FIRMWARE.SELECT_AGAIN(COMMISSIONING_FIRMWARE.RETAIN));
       return;
     }
-    await startFirmware();
+    await startFirmware(COMMISSIONING_FIRMWARE.RETAIN);
   } finally {
     setRunning(false);
   }
@@ -517,7 +513,7 @@ async function start() {
     refresh();
   });
   $('install-row').after(confirmInstall.element);
-  $('keep').addEventListener('click', keep);
+  $('retain').addEventListener('click', retain);
   refresh();
   try {
     firmware = await loadReleases(AIRFROG_MANIFEST, RELEASE_KEYS);

@@ -2132,9 +2132,9 @@ comment = "airfrog.org/commissioning's Firmware card. The full user interface al
 [messages.COMMISSIONING_FIRMWARE.entries]
 RELEASE = "Release"
 INSTALL_FIRMWARE = "Install firmware"
-INSTALL_TIP = "Erases the Airfrog flash, settings included, and writes the release."
-KEEP = "Keep current firmware"
-KEEP_TIP = "Starts the current Airfrog firmware and keeps the settings."
+INSTALL_TIP = "Installs the selected release and erases settings."
+RETAIN = "Retain existing"
+RETAIN_TIP = "Leaves the Airfrog's firmware and settings unchanged."
 CONFIRM_INSTALL = { args = ["version"], text = "Install firmware {version}? The Airfrog settings are erased." }
 INSTALL = { comment = "CONFIRM_INSTALL's button.", text = "Install" }
 RELEASE_KEYS_NOT_SET = "Release keys not set."
@@ -2146,26 +2146,24 @@ DOWNLOAD_HTTP = { args = ["download", "status"], text = "{download} download fai
 DOWNLOAD_TIMED_OUT = { args = ["download"], text = "{download} download failed (timed out)." }
 DOWNLOAD_CORRUPT = { args = ["download"], text = "{download} download corrupt." }
 FLASH_SIZE_DIFFERS = "Release flash size doesn't match the Airfrog flash size."
-RELEASE_LIST_NOT_LOADED = "Release list not loaded."
 RELOAD = "Reload the page to try again."
 NOT_RECOGNISED = { comment = "No released model has the connected board's MCU and PSRAM.", text = "Airfrog model not recognised." }
 NO_RELEASES = { args = ["model"], text = "No {model} firmware released." }
-WRONG_FIRMWARE = { args = ["installed", "model"], comment = "Keep current firmware. Both are model names.", text = "Airfrog firmware is for {installed}, not {model}." }
-BOARD_CHANGED = { comment = "Install firmware or Keep current firmware connected again, to a board the selected model doesn't run on. Model lists the new board's models.", text = "Airfrog board changed. Check the model." }
-FIRMWARE_NOT_FOUND = { comment = "Keep current firmware. The board's flash is blank or the firmware can't be read.", text = "Airfrog firmware not found." }
+WRONG_FIRMWARE = { args = ["installed", "model"], comment = "Retain existing. Both are model names.", text = "Airfrog firmware is for {installed}, not {model}." }
+BOARD_CHANGED = { comment = "Install firmware or Retain existing connected again, to a board the selected model doesn't run on. Model lists the new board's models.", text = "Airfrog board changed. Check the model." }
+FIRMWARE_NOT_FOUND = { comment = "Retain existing. The board's flash is blank or the firmware can't be read.", text = "Airfrog firmware not found." }
 ERASING = "Erasing Airfrog flash…"
 INSTALLING = { args = ["version"], text = "Installing firmware {version}…" }
 WRITE_FAILED = { args = ["reason"], comment = "With esptool-js's error.", text = "Firmware write failed. {reason}" }
 CONNECT_TO_RESTART = "Select Connect to start again."
-INSTALL_TO_RETRY = "Select Install firmware to try again, or choose another release."
 STARTING = "Starting Airfrog…"
 NOT_RELEASED = { args = ["version"], text = "Firmware {version} not a published release." }
 SELECT_INSTALL = "Select Install firmware."
 NOT_SUPPORTED = { args = ["release"], text = "Release {release} not supported by this page." }
 READING_SETTINGS = "Reading Airfrog settings…"
-KEEP_TO_RETRY = "Select Keep current firmware to try again."
+SELECT_AGAIN = { args = ["button"], comment = "button is INSTALL_FIRMWARE or RETAIN, whichever failed.", text = "Select {button} again." }
 NO_SERIAL_RESPONSE = "No response from Airfrog over serial."
-CHECK_TX = "Check adapter TX to J2 RX, then select Keep current firmware."
+CHECK_SERIAL_WIRING = { args = ["button"], comment = "After a serial timeout. button is INSTALL_FIRMWARE or RETAIN, whichever failed.", text = "Check serial adapter wiring, then select {button} again." }
 SERIAL_FAILED = { args = ["reason"], text = "Serial port failed. {reason}" }
 CHECK_ADAPTER = "Check the adapter is plugged in, then select Connect."
 
