@@ -43,6 +43,7 @@
 </div>
 
 <h3 class="sub" id="j1">J1</h3>
+<div class="scroll">
 <table>
   <tr><th>Pin</th><th>One ROM Fire</th><th>Pico</th><th>Pico 2</th><th>Blue Pill</th><th>Black Pill</th><th>Airfrog Mini GPIO</th><th>Airfrog Pro GPIO</th></tr>
   <tr><td>1</td><td>GND</td><td>GND</td><td>GND</td><td>GND</td><td>GND</td><td>-</td><td>-</td></tr>
@@ -56,6 +57,7 @@
   <tr><td>9</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>18</td><td>18</td></tr>
   <tr><td>10</td><td>SEL_A</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0</td><td>13</td></tr>
 </table>
+</div>
 
 <h3 class="sub" id="j2">J2</h3>
 <table>
@@ -69,6 +71,19 @@
   <tr><td>7</td><td>RXD0</td><td>20</td><td>44</td></tr>
   <tr><td>8</td><td>TXD0</td><td>21</td><td>43</td></tr>
   <tr><td>9</td><td>EN</td><td>EN</td><td>EN</td></tr>
+</table>
+
+<h3 class="sub" id="status-led">Status LED</h3>
+<table>
+  <tr><th>Pattern</th><th>Meaning</th></tr>
+  <tr><td>On</td><td>Airfrog running</td></tr>
+  <tr><td>Off</td><td>Airfrog not powered, or LED disabled/switched off</td></tr>
+  <tr><td>On, turning off briefly every 2 s</td><td>Airfrog joining WiFi</td></tr>
+  <tr><td>One flash every 2 s</td><td>Airfrog Access Point on</td></tr>
+  <tr><td>Two flashes every 2 s</td><td>Airfrog Access Point started by holding the recovery button</td></tr>
+  <tr><td>Slow blink</td><td>Airfrog entering recovery mode</td></tr>
+  <tr><td>Fast blink</td><td>Airfrog restoring factory defaults or reinstalling firmware</td></tr>
+  <tr><td>Three flashes</td><td>Airfrog identifying itself</td></tr>
 </table>
 
 <h2 class="section" id="pcb-designs">PCB designs</h2>

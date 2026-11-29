@@ -265,6 +265,11 @@ export const Command = Object.freeze({
     ADD_HOST_ALIAS: 0x22,
     REMOVE_HOST_ALIAS: 0x23,
     SET_WIFI_AP: 0x24,
+    GET_STATUS_LED: 0x25,
+    SET_STATUS_LED: 0x26,
+    LOCATE: 0x27,
+    GET_RGB: 0x28,
+    SET_RGB: 0x29,
 });
 
 /** HELLO's interface: how the client is connected to Airfrog. */
@@ -353,6 +358,23 @@ export const PinLevel = Object.freeze({
 export const SettingsFlag = Object.freeze({
     RECOVERY: 0x0001,
     WIFI_POWER_SAVE: 0x0002,
+    STATUS_LED_DISABLED: 0x0004,
+});
+
+/** GET_STATUS_LED's and SET_STATUS_LED's mode. */
+export const StatusLedMode = Object.freeze({
+    /** No override. */
+    AUTO: 0,
+    OFF: 1,
+    ON: 2,
+});
+
+/** SET_RGB's flags. */
+export const RgbFlag = Object.freeze({
+    /** Set the current RGB LED colours. */
+    CURRENT: 0x0001,
+    /** Store the boot colours. */
+    BOOT: 0x0002,
 });
 
 /** WIFI_SCAN's states. */
@@ -401,7 +423,7 @@ export const WasmState = Object.freeze({
 /** GET_EXTENSIONS's reasons a WASM module is stopped or not started. */
 export const WasmReason = Object.freeze({
     NONE: 0,
-    RAN_TOO_LONG: 1,
+    TIMED_OUT: 1,
     CRASHED: 2,
     NOT_ENOUGH_MEMORY: 3,
     /** Built for another WAMR version. */
@@ -643,6 +665,30 @@ export const SETTINGS_LEN = 20;
 export const SETTINGS_BOARD_MAX = 0xFFFFFFFF;
 export const SETTINGS_CHANGE_CHECK_MS_MAX = 0xFFFF;
 export const SETTINGS_WIFI_RESCAN_S_MAX = 0xFFFFFFFF;
+
+// GET_STATUS_LED's response.
+export const STATUS_LED_MODE_OFFSET = 0;
+export const STATUS_LED_LEN = 2;
+
+// SET_STATUS_LED's fields.
+export const SET_STATUS_LED_MODE_OFFSET = 0;
+export const SET_STATUS_LED_LEN = 2;
+
+// GET_RGB's response.
+export const RGB_MAX_COUNT_OFFSET = 0;
+export const RGB_COUNT_OFFSET = 2;
+export const RGB_HEAD = 4;
+
+// A colour of GET_RGB and SET_RGB.
+export const RGB_COLOUR_RED_OFFSET = 0;
+export const RGB_COLOUR_GREEN_OFFSET = 1;
+export const RGB_COLOUR_BLUE_OFFSET = 2;
+export const RGB_COLOUR_LEN = 3;
+
+// SET_RGB's fields.
+export const SET_RGB_FLAGS_OFFSET = 0;
+export const SET_RGB_COUNT_OFFSET = 2;
+export const SET_RGB_HEAD = 4;
 
 // OTA_BEGIN's fields.
 export const OTA_BEGIN_SIZE_OFFSET = 0;
@@ -2070,6 +2116,193 @@ export function decodeSettings(p) {
 export function encodeSettings(f) {
     const w = new FieldWriter();
     writeSettings(w, f);
+    return w.bytes();
+}
+
+function readStatusLed(r) {
+    const f = {};
+    f.mode = r.u16();
+    return f;
+}
+
+function writeStatusLed(w, f) {
+    w.u16(f.mode);
+}
+
+/**
+ * Decodes GET_STATUS_LED's response.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeStatusLed(p) {
+    const r = new FieldReader(p);
+    const f = readStatusLed(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes GET_STATUS_LED's response.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeStatusLed(f) {
+    const w = new FieldWriter();
+    writeStatusLed(w, f);
+    return w.bytes();
+}
+
+function readSetStatusLed(r) {
+    const f = {};
+    f.mode = r.u16();
+    return f;
+}
+
+function writeSetStatusLed(w, f) {
+    w.u16(f.mode);
+}
+
+/**
+ * Decodes SET_STATUS_LED's fields.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeSetStatusLed(p) {
+    const r = new FieldReader(p);
+    const f = readSetStatusLed(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes SET_STATUS_LED's fields.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeSetStatusLed(f) {
+    const w = new FieldWriter();
+    writeSetStatusLed(w, f);
+    return w.bytes();
+}
+
+function readRgb(r) {
+    const f = {};
+    f.maxCount = r.u16();
+    f.count = r.u16();
+    f.colours = r.list(f.count, () => readRgbColour(r));
+    f.bootCount = r.u16();
+    f.bootColours = r.list(f.bootCount, () => readRgbColour(r));
+    return f;
+}
+
+function writeRgb(w, f) {
+    w.u16(f.maxCount);
+    w.u16(f.count ?? (f.colours ?? []).length);
+    for (const e of f.colours ?? []) {
+        writeRgbColour(w, e);
+    }
+    w.u16(f.bootCount ?? (f.bootColours ?? []).length);
+    for (const e of f.bootColours ?? []) {
+        writeRgbColour(w, e);
+    }
+}
+
+/**
+ * Decodes GET_RGB's response.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeRgb(p) {
+    const r = new FieldReader(p);
+    const f = readRgb(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes GET_RGB's response.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeRgb(f) {
+    const w = new FieldWriter();
+    writeRgb(w, f);
+    return w.bytes();
+}
+
+function readRgbColour(r) {
+    const f = {};
+    f.red = r.u8();
+    f.green = r.u8();
+    f.blue = r.u8();
+    return f;
+}
+
+function writeRgbColour(w, f) {
+    w.u8(f.red);
+    w.u8(f.green);
+    w.u8(f.blue);
+}
+
+/**
+ * Decodes a colour of GET_RGB and SET_RGB.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeRgbColour(p) {
+    const r = new FieldReader(p);
+    const f = readRgbColour(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes a colour of GET_RGB and SET_RGB.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeRgbColour(f) {
+    const w = new FieldWriter();
+    writeRgbColour(w, f);
+    return w.bytes();
+}
+
+function readSetRgb(r) {
+    const f = {};
+    f.flags = r.u16();
+    f.count = r.u16();
+    f.colours = r.list(f.count, () => readRgbColour(r));
+    return f;
+}
+
+function writeSetRgb(w, f) {
+    w.u16(f.flags);
+    w.u16(f.count ?? (f.colours ?? []).length);
+    for (const e of f.colours ?? []) {
+        writeRgbColour(w, e);
+    }
+}
+
+/**
+ * Decodes SET_RGB's fields.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeSetRgb(p) {
+    const r = new FieldReader(p);
+    const f = readSetRgb(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes SET_RGB's fields.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeSetRgb(f) {
+    const w = new FieldWriter();
+    writeSetRgb(w, f);
     return w.bytes();
 }
 

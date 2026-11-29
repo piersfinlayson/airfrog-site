@@ -8,8 +8,9 @@
 // tests/ui's fake Airfrog reporting each interface in HELLO. First setup over
 // the access point, the forgotten password over the recovery button's access
 // point, the access point's name and password, recovery through the target,
-// unsigned and older firmware, unsigned extensions, and the full user
-// interface's check of the firmware's manifest address and release keys.
+// unsigned and older firmware, unsigned extensions, an extension install and
+// update failing with NO_SPACE, and the full user interface's check of the
+// firmware's manifest address and release keys.
 //
 // Run ci/test-deps.sh first.
 //
@@ -312,6 +313,15 @@ try {
     check(await homeUi.eval(`${text}.includes(${JSON.stringify(EXTENSIONS.UNSIGNED_NOT_HERE)})`)
         && await homeUi.eval(fake('!f.received.some(m => m.type === 0x10 && m.payload[0] === 0x18)')),
     'over the home network: a package from a file, why, and nothing sent');
+    const idle = `!document.querySelector('.actions button:disabled')`;
+    const noSpace = (failed) => `${text}.includes(${JSON.stringify(`${failed} ${EXTENSIONS.NO_SPACE}`)})`;
+    await homeUi.until(idle, 5000);
+    await homeUi.eval(fake('(f.config.otaErrors[0x18] = 13, true)'));
+    await installFile(homeUi, extensionFiles());
+    check(await homeUi.until(noSpace(EXTENSIONS.INSTALL_FAILED), 10000) !== false,
+        "an install failing with NO_SPACE: the extension install's own text");
+    await homeUi.eval(fake('(delete f.config.otaErrors[0x18], true)'));
+    await homeUi.until(idle, 5000);
     await installFile(homeUi, extensionFiles());
     await homeUi.until(`/Installed Signed Test/.test(${text})`, 10000);
     check(await homeUi.eval(fake("f.extensions.some(x => x.name === 'signed-test' && !(x.flags & 2))"))
@@ -319,6 +329,12 @@ try {
     'over the home network: a signed extension image from a file installs with its signature, without a prompt');
     check(!/unsigned/.test(await homeUi.eval(`document.querySelector('tr.ext-row').textContent`)),
         "a signed extension isn't marked unsigned");
+    await homeUi.until(idle, 5000);
+    await homeUi.eval(fake('(f.config.otaErrors[0x18] = 13, true)'));
+    await installFile(homeUi, extensionFiles());
+    check(await homeUi.until(noSpace(EXTENSIONS.UPDATE_FAILED), 10000) !== false,
+        "an update failing with NO_SPACE: the extension install's own text");
+    await homeUi.eval(fake('(delete f.config.otaErrors[0x18], true)'));
     const buttonUi = await cdp.open(`${PAGE}?via=${AP_BUTTON}#extensions`);
     await buttonUi.until(`document.querySelector('input[accept=".afx,.bin"]') && !document.querySelector('.actions button:disabled')`,
         15000);

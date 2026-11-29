@@ -108,7 +108,7 @@ export const ERRORS = {
     INSTALL_IN_PROGRESS: () => 'Extension install already in progress.',
     EXTENSION_INVALID: () => 'Invalid extension.',
     EXTENSION_UNSUPPORTED: () => 'Extension not supported by this Airfrog.',
-    NO_SPACE: () => 'No room for the extension. Remove an extension, then try again.',
+    NO_SPACE: () => 'Not enough space on Airfrog.',
     IMAGE_INVALID: () => INVALID_FIRMWARE_FILE,
     NOT_PERMITTED: () => 'Not permitted over this connection.',
     SIGNATURE_INVALID: () => 'Invalid signature.',
@@ -320,6 +320,17 @@ export const AUTHORISED_WEBSITES = {
     /** With the website as typed. */
     INVALID: (website) => `Invalid website ${website}. Use a host name or IP address with optional http(s):// and :port.`,
     EXISTS: (site) => `${site} is already authorised.`,
+};
+
+/** The Status LED card in the System tab. */
+export const STATUS_LED = {
+    TITLE: 'Status LED',
+    ENABLED: 'Enabled',
+    ENABLED_TIP: 'When disabled the status LED is off unless overridden.',
+    IDENTIFY: 'Identify',
+    IDENTIFY_TIP: 'Flashes the status LED to identify this Airfrog.',
+    /** Followed by the reason. */
+    IDENTIFY_FAILED: 'Identify request failed.',
 };
 
 /** The About card's row for the Airfrog full user interface's version. */
@@ -579,6 +590,8 @@ export const EXTENSIONS = {
     REMOVED: (name) => `Removed ${name}.`,
     /** Followed by the reason. */
     INSTALL_FAILED: 'Install failed.',
+    /** In place of ERRORS.NO_SPACE when an install or update fails with NO_SPACE. */
+    NO_SPACE: 'No room for the extension. Remove an extension, then try again.',
     /** Followed by the reason. */
     UPDATE_FAILED: 'Update failed.',
     /** Followed by the reason. */

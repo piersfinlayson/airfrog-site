@@ -9,8 +9,9 @@
 // detail on Advanced, the connector drawings' labels, the recovery setting,
 // the firmware manifest's offer, the check of a chosen firmware file, the reason Airfrog's setup displays, the tooltips,
 // the System tab's order and Model, the header's model, the browser tab
-// title, the header pill, Restart, the rescan settings, a failed join's status
-// and the saved static settings while Airfrog isn't connected.
+// title, the header pill, Restart, the rescan settings, a failed join's status,
+// the saved static settings while Airfrog isn't connected and the Status LED
+// card.
 //
 // Run ci/test-deps.sh first.
 //
@@ -23,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cdp } from './harness.mjs';
-import { UPDATE } from '../../../js/messages.js';
+import { ERRORS, SETTINGS, STATUS_LED, UPDATE } from '../../../js/messages.js';
 import { IMAGE_MODEL_OFFSET, MODELS, Model } from '../../../build/test-deps/schema/js/schema.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -172,8 +173,8 @@ try {
         .querySelector('.tip-box').textContent`);
     check(fileHelp === 'Airfrog firmware image airfrog-mini.bin from airfrog.org.', `the file tooltip (${fileHelp})`);
     const system = await ui.eval(visible('section h2'));
-    check(system.join() === 'About,Firmware,Password,Authorised websites',
-        `System: About, Firmware, Password, Authorised websites (${system})`);
+    check(system.join() === 'About,Firmware,Password,Authorised websites,Status LED',
+        `System: About, Firmware, Password, Authorised websites, Status LED (${system})`);
     check(await ui.eval('document.title') === 'airfrog.local', 'the browser tab title is the header title');
     check(await ui.eval(`document.querySelector('.bar .pill').textContent`) === 'One ROM: Running',
         'the header target state is a pill');
@@ -301,6 +302,55 @@ try {
     await saving.until(`/Saving/.test(${text})`, 5000);
     check(await saving.eval(`${powerSave}.form.querySelector('button').disabled`), 'Save is disabled while it saves');
     await saving.until(`!/Saving/.test(${text})`, 10000);
+
+    // The Status LED card
+    const ledCard = `[...document.querySelectorAll('section.card')].find(c => c.querySelector('h2')?.textContent
+        === ${JSON.stringify(STATUS_LED.TITLE)})`;
+    const ledBox = `${ledCard}.querySelector('input[name=statusLed]')`;
+    const ledSave = `${ledCard}.querySelector('button.primary')`;
+    const ledMsg = `${ledCard}.querySelector('.msg')`;
+    const identify = `[...${ledCard}.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(STATUS_LED.IDENTIFY)})`;
+    const led = await cdp.open(`${PAGE}?recovery#system`);
+    await led.until(ready, 15000);
+    const ledTips = await led.eval(`[...${ledCard}.querySelectorAll('.tip-box')].map(t => t.textContent)`);
+    check(await led.eval(`${ledBox}.checked && ${ledSave}.disabled`)
+        && ledTips.join('|') === `${STATUS_LED.ENABLED_TIP}|${STATUS_LED.IDENTIFY_TIP}`,
+    `Status LED: Enabled ticked with STATUS_LED_DISABLED clear, Save disabled, and both tips (${ledTips})`);
+    await led.eval(`(() => { ${ledBox}.click(); return true; })()`);
+    check(!await led.eval(`${ledSave}.disabled`), 'Status LED: unticking Enabled enables Save');
+    await led.eval('window.fake.config.saveMs = 1500');
+    await led.eval(`(() => { ${ledSave}.click(); return true; })()`);
+    await led.until(`${ledMsg}.textContent === ${JSON.stringify(SETTINGS.SAVING)}`, 5000);
+    check(await led.eval(`${ledSave}.disabled`), 'Status LED: Save is disabled while it saves');
+    await led.until(`${ledMsg}.textContent === ${JSON.stringify(SETTINGS.SAVED)}`, 10000);
+    await led.eval('window.fake.config.saveMs = 0');
+    check(await led.eval('JSON.stringify(window.fake.settings)') === JSON.stringify({ board: 0, bootWindowMs: 0xFFFF,
+        changeCheckMs: 1000, flags: 5, wifiRescanS: 3600, wifiRescanDb: 10 })
+        && await led.eval(`${ledSave}.disabled && !${ledBox}.checked`)
+        && await led.eval(`${ledMsg}.className`) === 'msg ok',
+    'Status LED: Save sets STATUS_LED_DISABLED and keeps the other settings, then Saved.');
+    await led.eval(`(() => { ${identify}.click(); return true; })()`);
+    await led.until('window.fake.locates === 1', 5000);
+    check(await led.until(`${ledMsg}.textContent === ''`, 5000) !== false, 'Identify sends LOCATE and clears the message');
+    await led.eval('window.fake.config.otaErrors[0x27] = 8');
+    await led.eval(`(() => { ${identify}.click(); return true; })()`);
+    await led.until(`${ledMsg}.classList.contains('bad')`, 5000);
+    check(await led.eval(`${ledMsg}.textContent`) === `${STATUS_LED.IDENTIFY_FAILED} ${ERRORS.CODE(8)}`
+        && !await led.eval(`${identify}.disabled`),
+    `Identify failing: IDENTIFY_FAILED with the reason, and Identify enabled again (${await led.eval(`${ledMsg}.textContent`)})`);
+    await led.eval('delete window.fake.config.otaErrors[0x27]; window.fake.config.otaErrors[0x0D] = 8');
+    await led.eval(`(() => { ${ledBox}.click(); ${ledSave}.click(); return true; })()`);
+    const saveFailed = JSON.stringify(`${SETTINGS.SAVE_FAILED} ${ERRORS.CODE(8)}`);
+    await led.until(`${ledMsg}.textContent === ${saveFailed}`, 5000);
+    check(await led.eval('window.fake.settings.flags') === 5 && !await led.eval(`${ledSave}.disabled`),
+    `Status LED: a failed save, with Save enabled again (${await led.eval(`${ledMsg}.textContent`)})`);
+    const ledOff = await cdp.open(`${PAGE}?ledoff#system`);
+    await ledOff.until(ready, 15000);
+    check(await ledOff.eval(`!${ledBox}.checked && ${ledSave}.disabled`), 'Status LED: Enabled clear with STATUS_LED_DISABLED set');
+    const ledSetup = await cdp.open(`${PAGE}?fallback=Reason.&tab=system`);
+    await ledSetup.until(ready, 15000);
+    await ledSetup.eval(`(() => { ${identify}.click(); return true; })()`);
+    check(await ledSetup.until('window.fake.locates === 1', 5000) !== false, "Airfrog's setup: Identify sends LOCATE");
 
     const fwError = await cdp.open(`${PAGE}?fwerror#system`);
     await fwError.until(ready, 15000);

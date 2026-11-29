@@ -9,6 +9,10 @@
 // The target is a PICOBOOT device with flash that executes READ, WRITE,
 // FLASH_ERASE, GET_INFO and REBOOT2. Any other IN command returns zeros and
 // any other command succeeds.
+//
+// GET_SETTINGS and SET_SETTINGS keep the settings. The status LED and RGB
+// LED commands keep the override, LOCATEs received, the current colours and
+// the boot colours.
 
 import crypto from 'node:crypto';
 
@@ -36,6 +40,9 @@ export const TARGETS = {
     },
 };
 
+/** GET_RGB's max_count. */
+export const RGB_MAX = 64;
+
 function u16(v) { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; }
 function u32(v) { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; }
 
@@ -62,8 +69,18 @@ export class FakeAirfrog {
             interface: 0, keys: [TEST_KEY], manifestUrl: TEST_MANIFEST,
             target: TARGETS.bootRom, busyClaims: 0, busyHolder: '',
             websites: ['https://onerom.org'],
+            settings: { board: 0, bootWindowMs: 0xFFFF, changeCheckMs: 1000, flags: 0, wifiRescanS: 3600,
+                wifiRescanDb: 10 },
+            // The stored boot colours, each [red, green, blue], and the ERROR code storing them fails with
+            bootColours: [[0, 0, 0]], rgbStoreError: 0,
             ...config,
         };
+        this.settings = { ...this.config.settings };
+        this.statusLedMode = 0;
+        this.locates = 0;
+        this.bootColours = this.config.bootColours.map(c => [...c]);
+        // The current colours of the LEDs set since boot. At boot they are the boot colours.
+        this.colours = this.bootColours.map(c => [...c]);
         /** The authorised websites. */
         this.websites = [...this.config.websites];
         /** ERROR codes for the next AIRFROG_CMD commands, by command number. */
@@ -293,6 +310,12 @@ class Session {
                 if (fake.config.airfrogCmdError) return this.error(fake.config.airfrogCmdError);
                 if (payload.readUInt16LE(0) === 0x06) return this.setPassword(payload.subarray(2));
                 if (payload.readUInt16LE(0) === 0x24) return this.setWifiAp(payload.subarray(2));
+                if ([0x0C, 0x0D].includes(payload.readUInt16LE(0))) {
+                    return this.settingsCmd(payload.readUInt16LE(0), payload.subarray(2));
+                }
+                if (payload.readUInt16LE(0) >= 0x25 && payload.readUInt16LE(0) <= 0x29) {
+                    return this.ledCmd(payload.readUInt16LE(0), payload.subarray(2));
+                }
                 if (payload.readUInt16LE(0) === 0x04) {
                     const ssid = Buffer.from(fake.wifiAp?.ssid ?? 'airfrog-1a2b');
                     return this.respond(AIRFROG_CMD, Buffer.concat([u16(1), u16(1), Buffer.from([192, 168, 4, 1]),
@@ -364,6 +387,60 @@ class Session {
         fake.salt = removed ? crypto.randomBytes(16) : Buffer.from(fields.subarray(32));
         this.respond(AIRFROG_CMD, Buffer.alloc(0));
         for (const s of [...fake.sessions]) s.close(4003);
+    }
+
+    /** GET_SETTINGS and SET_SETTINGS. */
+    settingsCmd(cmd, f) {
+        const fake = this.fake;
+        if (cmd === 0x0C) {
+            if (f.length) return this.close(4000);
+            const s = fake.settings;
+            return this.respond(AIRFROG_CMD, Buffer.concat([u32(s.board), u16(s.bootWindowMs), u16(s.changeCheckMs),
+                u16(s.flags), u16(25), u32(s.wifiRescanS), u16(s.wifiRescanDb), u16(0)]));
+        }
+        if (f.length !== 20) return this.close(4000);
+        const flags = f.readUInt16LE(8);
+        if ((flags & ~7) || f.readUInt16LE(18)) return this.error(7);
+        fake.settings = { board: f.readUInt32LE(0), bootWindowMs: f.readUInt16LE(4), changeCheckMs: f.readUInt16LE(6),
+            flags, wifiRescanS: f.readUInt32LE(12), wifiRescanDb: f.readUInt16LE(16) };
+        return this.respond(AIRFROG_CMD, Buffer.alloc(0));
+    }
+
+    /** GET_STATUS_LED, SET_STATUS_LED, LOCATE, GET_RGB and SET_RGB. */
+    ledCmd(cmd, f) {
+        const fake = this.fake;
+        const done = () => this.respond(AIRFROG_CMD, Buffer.alloc(0));
+        if (cmd === 0x26) {
+            if (f.length !== 2) return this.close(4000);
+            if (f.readUInt16LE(0) > 2) return this.error(7);
+            fake.statusLedMode = f.readUInt16LE(0);
+            return done();
+        }
+        if (cmd === 0x29) {
+            if (f.length < 4 || f.length !== 4 + 3 * f.readUInt16LE(2)) return this.close(4000);
+            const flags = f.readUInt16LE(0);
+            const colours = Array.from({ length: f.readUInt16LE(2) }, (_, i) => [...f.subarray(4 + 3 * i, 7 + 3 * i)]);
+            if (!(flags & 3) || (flags & ~3) || !colours.length || colours.length > RGB_MAX) {
+                return this.error(7);
+            }
+            if (flags & 2) {
+                if (fake.config.rgbStoreError) return this.error(fake.config.rgbStoreError);
+                fake.bootColours = colours.map(x => [...x]);
+            }
+            if (flags & 1) {
+                colours.forEach((x, i) => { fake.colours[i] = x; });
+            }
+            return done();
+        }
+        if (f.length) return this.close(4000);
+        if (cmd === 0x25) return this.respond(AIRFROG_CMD, u16(fake.statusLedMode));
+        if (cmd === 0x27) {
+            fake.locates += 1;
+            return done();
+        }
+        return this.respond(AIRFROG_CMD, Buffer.concat([u16(RGB_MAX), u16(fake.colours.length),
+            ...fake.colours.map(x => Buffer.from(x)), u16(fake.bootColours.length),
+            ...fake.bootColours.map(x => Buffer.from(x))]));
     }
 
     /** SET_WIFI_AP: allowed only over the access point. */

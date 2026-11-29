@@ -182,11 +182,11 @@ class Layout:
         for f in self.fields:
             if f.type in FIXED:
                 f.size_value = SCALARS[f.type] if f.type in SCALARS else schema.size(f.size)
-                f.offset = offset
-                offset += f.size_value
-            else:
+                if self.fixed_len is None:
+                    f.offset = offset
+                    offset += f.size_value
+            elif self.fixed_len is None:
                 self.fixed_len = offset
-                break
         self.variable = self.fixed_len is not None
         if not self.variable:
             self.fixed_len = offset

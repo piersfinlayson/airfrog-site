@@ -20,7 +20,7 @@ are the header and footer every page loads.
 | `tests/js/` | Tests of `js/` and `cli/` |
 | `tests/ui/` | Tests of the Airfrog full user interface |
 | `ci/` | Pinned tool versions and the scripts that use them |
-| `.github/workflows/` | `pages.yml`, which publishes the site |
+| `.github/workflows/` | `pages.yml`, which publishes the site, and `tests.yml`, which runs the tests on each push and pull request |
 | `build/` | Downloads and scratch files, not committed |
 
 ## Publishing

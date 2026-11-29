@@ -5,6 +5,7 @@
 // A fake Airfrog for the tests of Airfrog's full user interface, in Node.js and in a browser, built
 // from airfrog-v2/docs/websocket-protocol.md. It runs AIRFROG_CMD, TARGET,
 // CLAIM, RELEASE, IDENTIFY, TARGET_CMD and EXT_CMD, and restarts after OTA_FINISH and RESTART.
+// A restart clears the status LED override and applies the boot colours.
 // Its extension commands store extension images without a module, as
 // M4P1 firmware does. config.modules makes an extension's EXT_CMD reply.
 // Its target is a One ROM: PICOBOOT reads its flash from an image, and its
@@ -27,6 +28,8 @@ export const RESET = 1, SWD_MEMORY = 2, PICOBOOT_RP2350_SWD = 3, PICOBOOT_ORICP 
 
 const ONER = 0x52454e4f;
 const PICOBOOT_MAGIC = 0x431fd10b;
+/** GET_RGB's max_count. */
+export const RGB_MAX = 64;
 const FLASH_BASE = 0x10000000;
 
 export const TARGETS = {
@@ -106,6 +109,8 @@ export class FakeAirfrog {
             image: new Uint8Array(0), caps: { extMinor: 3, features: 0x7f }, serveStatus: 0, serveMs: 0, resetMs: 0, saveMs: 0,
             restartMs: 30, newVersion: null, corruptOta: false, rollback: false, otaErrors: {}, busyHolder: null, flashSize: 0x400000,
             extensions: [], modules: {}, installMs: 0,
+            // The stored boot colours, each [red, green, blue], and the ERROR code storing them fails with
+            bootColours: [[0, 0, 0]], rgbStoreError: 0,
             // A connection that hasn't logged in is closed with 4005 after loginMs, as Airfrog's AF_LOGIN_MS
             loginMs: 5000,
             commit: '1a2b3c4d', newCommit: '5e6f7a8b', wifiPassword: true, staState: 2, staReason: 0, staStatic: null,
@@ -151,6 +156,19 @@ export class FakeAirfrog {
         this.install = null;
         this.key = this.config.password
             ? pbkdf2HmacSha256(encoder.encode(this.config.password), this.salt, this.config.iterations) : null;
+        this.bootColours = this.config.bootColours.map(c => [...c]);
+        // LOCATEs received
+        this.locates = 0;
+        this.boot();
+    }
+
+    /**
+     * The status LED and RGB LEDs at boot: no override, and the boot colours.
+     * colours are the current colours of the LEDs set since boot.
+     */
+    boot() {
+        this.statusLedMode = 0;
+        this.colours = this.bootColours.map(c => [...c]);
     }
 
     /** A new connection, or null while Airfrog restarts. */
@@ -188,6 +206,7 @@ export class FakeAirfrog {
         this.restarting = true;
         setTimeout(() => {
             this.restarting = false;
+            this.boot();
             if (update && !this.config.rollback && this.finished) {
                 this.runningSha = sha256(this.finished.data);
             }
@@ -430,7 +449,7 @@ class Session {
                 const board = v.getUint32(0, true);
                 const flags = v.getUint16(8, true);
                 const wifiRescanS = v.getUint32(12, true), wifiRescanDb = v.getUint16(16, true);
-                if ((board !== 0 && board !== c.board) || (flags & ~3) || (wifiRescanS && wifiRescanS < 60)
+                if ((board !== 0 && board !== c.board) || (flags & ~7) || (wifiRescanS && wifiRescanS < 60)
                     || wifiRescanDb < 1 || wifiRescanDb > 100) return this.error(7);
                 if ((flags & 1) && !(fake.settings.flags & 1) && ![SERIAL, AP_FIRST_SETUP, AP_BUTTON].includes(fake.interface)) {
                     return this.error(20);
@@ -654,6 +673,40 @@ class Session {
                 const nets = fake.scan.state === 2 ? fake.scan.networks : [];
                 return this.reply(cat(u16(fake.scan.state), u16(nets.length), ...nets.map(([rssi, security, channel, ssid]) =>
                     cat(new Uint8Array([rssi & 0xff, security, channel, 0]), text(ssid)))));
+            }
+            case 0x25:
+                if (f.length) return this.close(4000);
+                return this.reply(u16(fake.statusLedMode));
+            case 0x26: {
+                if (f.length !== 2) return this.close(4000);
+                const mode = view(f).getUint16(0, true);
+                if (mode > 2) return this.error(7);
+                fake.statusLedMode = mode;
+                return this.reply(new Uint8Array(0));
+            }
+            case 0x27:
+                if (f.length) return this.close(4000);
+                fake.locates += 1;
+                return this.reply(new Uint8Array(0));
+            case 0x28:
+                if (f.length) return this.close(4000);
+                return this.reply(cat(u16(RGB_MAX), u16(fake.colours.length), ...fake.colours.map(x => new Uint8Array(x)),
+                    u16(fake.bootColours.length), ...fake.bootColours.map(x => new Uint8Array(x))));
+            case 0x29: {
+                if (f.length < 4 || f.length !== 4 + 3 * view(f).getUint16(2, true)) return this.close(4000);
+                const flags = view(f).getUint16(0, true);
+                const colours = Array.from({ length: view(f).getUint16(2, true) }, (_, i) => [...f.subarray(4 + 3 * i, 7 + 3 * i)]);
+                if (!(flags & 3) || (flags & ~3) || !colours.length || colours.length > RGB_MAX) {
+                    return this.error(7);
+                }
+                if (flags & 2) {
+                    if (c.rgbStoreError) return this.error(c.rgbStoreError);
+                    fake.bootColours = colours.map(x => [...x]);
+                }
+                if (flags & 1) {
+                    colours.forEach((x, i) => { fake.colours[i] = x; });
+                }
+                return this.reply(new Uint8Array(0));
             }
             default: return this.close(4000);
         }

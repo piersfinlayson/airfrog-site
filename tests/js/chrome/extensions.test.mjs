@@ -3,11 +3,10 @@
 // MIT License
 
 // Extensions in Airfrog's full user interface in headless Chrome, against
-// tests/ui's fake Airfrog and the test extension repository
-// (airfrog-v2/rust/airfrog-ext/test/repository.py). local-test's UI is
-// replaced with a page that connects with Airfrog.connectExtension() and
-// displays what it receives. hello's UI is on example.com, which Chrome maps
-// to a closed port, so it doesn't load.
+// tests/ui's fake Airfrog and a test extension repository published with
+// airfrog-ext. local-test's UI is a page that connects with
+// Airfrog.connectExtension() and displays what it receives. hello's UI is on
+// example.com, which Chrome maps to a closed port, so it doesn't load.
 //
 // Checks the extension UI tabs, Loading and the load failure, Update with
 // the UI reloaded, Install extensions' filters and search, Install, the extension
@@ -20,19 +19,22 @@
 // Run ci/test-deps.sh first.
 //
 // Usage: node tests/js/chrome/extensions.test.mjs
-//   CHROME  Chrome's path (default: macOS's)
-//   SHOTS   the screenshot directory (default: build/shots/extensions)
-//   PYTHON  the Python that runs repository.py (default: ci/install-python.sh's)
+//   AIRFROG_EXT  airfrog-ext (default: airfrog-ext on the PATH)
+//   CHROME       Chrome's path (default: macOS's)
+//   SHOTS        the screenshot directory (default: build/shots/extensions)
 
 import { execFileSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { minisig, signedFile } from '../../ui/minisign.mjs';
 import { Cdp } from './harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const REPOSITORY_PY = path.resolve(ROOT, '../airfrog-v2/rust/airfrog-ext/test/repository.py');
+const AIRFROG_EXT = process.env.AIRFROG_EXT ?? 'airfrog-ext';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SHOTS = process.env.SHOTS ?? path.join(ROOT, 'build/shots/extensions');
 const PORT = 18768;
@@ -46,14 +48,60 @@ const check = (ok, what) => {
     process.stdout.write(`${ok ? 'ok  ' : 'FAIL'} ${what}\n`);
 };
 
-const python = process.env.PYTHON
-    ?? path.join(execFileSync(path.join(ROOT, 'ci/install-python.sh'), { stdio: ['ignore', 'pipe', 'ignore'] })
-        .toString().trim(), 'python3');
+// The test repository in out: extensions/ published with airfrog-ext, its
+// images and list signed with the test key as ci/release-extensions.py signs
+// them, packages/ with each package, and ui/. Each author's UIs are on their
+// own host, as airfrog-ext publish requires.
+const ADA = { author: 'Ada Lovelace', contact: 'https://github.com/ada', site: 'https://example.com/' };
+const CHARLES = { author: 'Charles Babbage', contact: 'charles@example.org', site: 'https://example.org/' };
+const PUBLISHED = [
+    ['hello', '0.1.0', [], ADA, 'Says hello'],
+    ['hello', '0.2.0', [], ADA, 'Says hello again'],
+    ['one-rom-test', '1.0.0', ['ONE_ROM'], ADA, 'Tests One ROM extensions'],
+    ['lab-test', '1.0.0', ['ONE_ROM_LAB'], CHARLES, 'Tests One ROM Lab extensions'],
+    ['gone', '1.0.0', [], ADA, 'Depublished'],
+    ['local-test', '1.0.0', [], { ...ADA, site: `${REPO}/ui/` }, 'Has its UI on this server'],
+];
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'airfrog-ext-repo-'));
-execFileSync(python, ['-I', REPOSITORY_PY, 'build', out, '--port', String(REPO_PORT)], { stdio: 'ignore' });
+const repository = path.join(out, 'extensions');
+fs.mkdirSync(repository);
+fs.mkdirSync(path.join(out, 'packages'));
+fs.mkdirSync(path.join(out, 'ui', 'local-test'), { recursive: true });
+const ext = (...args) => execFileSync(AIRFROG_EXT, args, { stdio: ['ignore', 'ignore', 'inherit'] });
+
+/** Packages an extension without a module in out/packages. Returns the package's path. */
+function packageExtension([name, version, firmware, person, description]) {
+    const dir = fs.mkdtempSync(path.join(out, 'package-'));
+    const meta = { name, display_name: name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), version,
+        description, author: person.author, contact: person.contact, source: `https://example.com/${name}`,
+        license: 'MIT', firmware, ui: `${person.site}${name}/` };
+    fs.writeFileSync(path.join(dir, 'extension-meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
+    execFileSync(AIRFROG_EXT, ['package'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
+    const afx = path.join(out, 'packages', `${name}-${version}.afx`);
+    fs.renameSync(path.join(dir, `${name}-${version}.afx`), afx);
+    fs.rmSync(dir, { recursive: true });
+    return afx;
+}
+
+fs.writeFileSync(path.join(repository, 'manifest.json'), JSON.stringify({ type: 'extensions', version: 1, extensions: {} }));
+for (const spec of PUBLISHED) {
+    ext('publish', packageExtension(spec), '--repository', repository, '--url', `${REPO}/extensions/`);
+}
+ext('depublish', 'gone', '--repository', repository);
+packageExtension(['hello', '0.3.0', [], ADA, 'Says hello from a file']);
+const list = JSON.parse(fs.readFileSync(path.join(repository, 'manifest.json'), 'utf8'));
+for (const image of Object.values(list.extensions).flatMap(x => x.versions).flatMap(v => v.images)) {
+    const file = path.join(repository, image.url.slice(`${REPO}/extensions/`.length));
+    const signed = signedFile(fs.readFileSync(file));
+    fs.writeFileSync(file, signed);
+    Object.assign(image, { size: signed.length, sha256: crypto.createHash('sha256').update(signed).digest('hex') });
+}
+fs.writeFileSync(path.join(repository, 'manifest.json'), JSON.stringify(list));
+fs.writeFileSync(path.join(repository, 'manifest.json.minisig'), minisig(JSON.stringify(list)));
+
 // local-test's UI, with the client library beside it.
 fs.mkdirSync(path.join(out, 'ui', 'js'));
-for (const f of ['airfrog.js', 'awp.js', 'schema.js', 'messages.js', 'sha256.js', 'target-state.js']) {
+for (const f of fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js'))) {
     fs.copyFileSync(path.join(ROOT, 'js', f), path.join(out, 'ui', 'js', f));
 }
 fs.writeFileSync(path.join(out, 'ui', 'local-test', 'index.html'), `<!doctype html>
@@ -79,7 +127,18 @@ try {
 </script>
 `);
 
-const repository = spawn(python, ['-I', REPOSITORY_PY, 'serve', out, '--port', String(REPO_PORT)], { stdio: 'ignore' });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const repositoryServer = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, REPO).pathname);
+    const file = path.join(out, p.endsWith('/') ? `${p}index.html` : p);
+    if (p.includes('..') || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }).end();
+        return;
+    }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+        'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }).end(fs.readFileSync(file));
+});
+await new Promise(r => repositoryServer.listen(REPO_PORT, '127.0.0.1', r));
 const server = spawn(process.execPath, [path.join(ROOT, 'tests/ui/browser/serve.mjs'), String(PORT)], { stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'extensions-'));
 const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
@@ -168,7 +227,7 @@ try {
     // The installed list, and Update
     await ui.eval(click('Extensions'));
     await ui.until(`/latest/.test(document.querySelector('tr.ext-row')?.textContent ?? '')`, 10000);
-    check(await ui.eval(rows) + '' === 'Hello|v0.1.0 latest v0.2.0|UI only|true|Open+Update+Remove',
+    check(await ui.eval(rows) + '' === 'Hello|v0.1.0 (latest v0.2.0)|UI only|true|Open+Update+Remove',
         `Hello: version, latest version, UI only, Tab ticked, Open, Update, Remove (${await ui.eval(rows)})`);
     await shot(ui, 'extensions-installed');
     check(await ui.eval(`[...document.querySelectorAll('.card-head h2')].find(h => h.offsetParent).textContent`) === 'Extensions',
@@ -190,7 +249,7 @@ try {
     await ui.eval(rowClick('Hello', 'Update'));
     await ui.until(`/Updated Hello to v0\\.2\\.0\\./.test(${msg})`, 10000);
     check(await ui.eval(fakeList) === 'hello:1:0.2.0', `Update installed hello 0.2.0 and kept the Tab checkbox (${await ui.eval(fakeList)})`);
-    check(await ui.eval(rows) + '' === 'Hello|v0.2.0 latest v0.2.0|UI only|true|Open+Remove', 'no Update once up to date');
+    check(await ui.eval(rows) + '' === 'Hello|v0.2.0 (latest v0.2.0)|UI only|true|Open+Remove', 'no Update once up to date');
     check(await ui.eval(`document.querySelector('iframe[title="Hello"]') !== window.helloFrame
         && document.querySelector('iframe[title="Hello"]') !== null`), 'a loaded extension UI reloads when its extension is updated');
     await shot(ui, 'extensions-updated');
@@ -311,7 +370,7 @@ try {
     await shot(ui, 'unsigned-confirm');
     await ui.eval(click('Install', prompt));
     await ui.until(`/Installed One Rom Test v1\\.0\\.0\\./.test(${msg})`, 10000);
-    check((await ui.eval(rows)).includes('One Rom Test|v1.0.0 unsigned|UI only|true|Open+Remove'),
+    check((await ui.eval(rows)).includes('One Rom Test|v1.0.0 (unsigned)|UI only|true|Open+Remove'),
         `an extension installed from a file is marked unsigned, without Update (${await ui.eval(rows)})`);
     check(/one-rom-test:3:1\.0\.0/.test(await ui.eval(fakeList)), 'installed with UNSIGNED and TAB');
     await shot(ui, 'extensions-unsigned');
@@ -416,7 +475,8 @@ try {
     cdp.close();
     chrome.kill();
     server.kill();
-    repository.kill();
+    repositoryServer.close();
+    repositoryServer.closeAllConnections?.();
     await new Promise(r => setTimeout(r, 300));
     fs.rmSync(profile, { recursive: true, force: true });
     fs.rmSync(out, { recursive: true, force: true });

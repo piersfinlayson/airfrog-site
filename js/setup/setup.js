@@ -12,7 +12,7 @@ import { FLAG_PASSWORD, SALT_LEN, encodeSetPassword } from '../schema.js';
 import { Command, EMPTY, StaState, errorText, parseAuthorisedWebsites, parseBoards, parseFwInfo, parseHostAliases,
     parseHostname, parseHwInfo, parsePinMap, parseSettings, parseWifiAp, parseWifiSta } from './protocol.js';
 import { HostnameView, JoinView, WifiApView, WifiView } from './network.js';
-import { AboutView, AuthorisedWebsitesView, FirmwareView, FirstSetupView, PasswordView } from './system.js';
+import { AboutView, AuthorisedWebsitesView, FirmwareView, FirstSetupView, PasswordView, StatusLedView } from './system.js';
 import { TargetSettingsView } from './settings.js';
 import { checkFirmwareManifest } from './releases.js';
 import { takeResult } from './update.js';
@@ -108,7 +108,7 @@ export class Setup {
             wifi: new WifiView(this), join: new JoinView(this), hostname: new HostnameView(this),
             wifiAp: new WifiApView(this), firstSetup: new FirstSetupView(this),
             password: new PasswordView(this), websites: new AuthorisedWebsitesView(this), about: new AboutView(),
-            targetSettings: new TargetSettingsView(this),
+            statusLed: new StatusLedView(this), targetSettings: new TargetSettingsView(this),
         };
         // Over the WebSocket only, which reconnects after the restart.
         this.updateResult = session ? takeResult() : null;

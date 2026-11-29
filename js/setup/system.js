@@ -3,18 +3,19 @@
 // MIT License
 
 // The System tab: Airfrog's hardware, its firmware with the update and
-// restart, the password and the authorised websites.
+// restart, the password, the authorised websites and the status LED.
 
 import {
-    button, card, editable, field, fileChooser, h, input, message, prompt, rows, showErrors, showRow,
+    button, card, changed, check, editable, field, fileChooser, h, input, message, prompt, rows, showErrors, showRow, tip,
 } from './dom.js';
 import { MODELS, mcuText, sizeText, modelName, versionText } from './format.js';
 import {
-    Command, Interface, RestartMode, encodeAuthorisedWebsite, encodeRestart, errorText, overAp,
+    Command, Interface, RestartMode, SettingsFlag, encodeAuthorisedWebsite, encodeRestart, encodeSettings, errorText,
+    overAp,
 } from './protocol.js';
 import {
     ABOUT, AUTHORISED_WEBSITES, CONNECTION, PASSWORD, PASSWORD_RULE, RECONNECT, RECONNECTING, RESTART, SETTINGS,
-    UI_VERSION_ROW, UPDATE, VALUES,
+    STATUS_LED, UI_VERSION_ROW, UPDATE, VALUES,
 } from '../messages.js';
 import { siteName } from '../awp.js';
 import { ERROR_EXISTS, ERROR_NO_ENTRY } from '../schema.js';
@@ -559,5 +560,61 @@ export class AboutView {
         v.flash.textContent = sizeText(hw.flash);
         v.psram.textContent = hw.psram ? sizeText(hw.psram) : VALUES.NONE;
         showRow(this.rows, 'psram', hw.psram > 0);
+    }
+}
+
+export class StatusLedView {
+    constructor(setup) {
+        this.setup = setup;
+        this.airfrog = null;
+        this.locating = false;
+        this.msg = message();
+        this.enabled = check('statusLed', STATUS_LED.ENABLED, STATUS_LED.ENABLED_TIP);
+        this.identify = button(STATUS_LED.IDENTIFY, () => this.locate());
+        this.form = editable(h('form', { onsubmit: (e) => { e.preventDefault(); this.form.run(() => this.save()); } },
+            this.enabled.element, h('div', { class: 'row' }, h('button', { class: 'primary' }, SETTINGS.SAVE)),
+            h('hr', { class: 'sep' }), h('div', { class: 'row' }, this.identify, tip(STATUS_LED.IDENTIFY_TIP)),
+            this.msg), (f) => changed(f) && Boolean(this.setup.state.settings));
+        this.element = card(STATUS_LED.TITLE, null, this.form);
+    }
+
+    update({ connected, settings }) {
+        if (this.airfrog !== this.setup.link) {
+            this.airfrog = this.setup.link;
+            this.msg.say('');
+            this.form.dirty = false;
+        }
+        this.identify.disabled = this.locating || !connected;
+        if (settings && !this.form.dirty) {
+            this.enabled.box.checked = !(settings.flags & SettingsFlag.STATUS_LED_DISABLED);
+            this.form.filled();
+        }
+    }
+
+    async save() {
+        const s = this.setup.state.settings;
+        if (!s) {
+            return;
+        }
+        const flags = (s.flags & ~SettingsFlag.STATUS_LED_DISABLED)
+            | (this.enabled.box.checked ? 0 : SettingsFlag.STATUS_LED_DISABLED);
+        if (await this.setup.save(this.msg, Command.SET_SETTINGS, encodeSettings({ ...s, flags }), SETTINGS.SAVED)) {
+            this.form.dirty = false;
+            await this.setup.reload('settings');
+        }
+    }
+
+    async locate() {
+        this.locating = true;
+        this.setup.render();
+        this.msg.say('');
+        try {
+            await this.setup.command(Command.LOCATE);
+        } catch (e) {
+            this.msg.say(`${STATUS_LED.IDENTIFY_FAILED} ${errorText(e)}`, 'bad');
+        } finally {
+            this.locating = false;
+            this.setup.render();
+        }
     }
 }

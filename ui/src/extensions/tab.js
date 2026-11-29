@@ -36,6 +36,11 @@ export function moved(list, from, to) {
     return out;
 }
 
+/** The reason an install or update failed. */
+function installErrorText(e) {
+    return e?.code === 'NO_SPACE' ? EXTENSIONS.NO_SPACE : errorText(e);
+}
+
 /** The text for GET_EXTENSIONS's wasm_state. */
 export function stateText(wasmState) {
     if (wasmState === WasmState.NO_MODULE) {
@@ -428,7 +433,7 @@ export class ExtensionsTab {
                 await this.#install(airfrog, file.image, signatureFor(file.signature, airfrog.getReleaseKeys()),
                     chosen.metadata, msg);
             } catch (e) {
-                msg.say(`${failed} ${errorText(e)}`, 'bad');
+                msg.say(`${failed} ${installErrorText(e)}`, 'bad');
             }
         });
     }
@@ -507,7 +512,7 @@ export class ExtensionsTab {
                 await this.#install(this.airfrog(), chosen.image, chosen.signature, chosen.metadata, this.msg);
             } catch (e) {
                 const failed = existing ? EXTENSIONS.UPDATE_FAILED : EXTENSIONS.INSTALL_FAILED;
-                this.msg.say(`${failed} ${errorText(e)}`, 'bad');
+                this.msg.say(`${failed} ${installErrorText(e)}`, 'bad');
             }
         });
         if (chosen.signature) {

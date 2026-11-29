@@ -696,5 +696,73 @@ function bridgeSite(fake, options = {}) {
     check(airfrog.isClosed() && site.bridge.closeCode === 4000, 'an unrequested response closes with 4000 and an unknown type doesn\'t');
 }
 
+// The fake's status LED and RGB LED commands, and the status LED setting
+{
+    const { fake, host } = serve({ bootColours: [[1, 2, 3]] });
+    const airfrog = await Airfrog.connect(host);
+    const EMPTY = new Uint8Array(0);
+    const cmd = (command, fields = EMPTY) => airfrog.airfrogCmd(command, fields, 1000);
+    const rgb = (...colours) => colours.map(([red, green, blue]) => ({ red, green, blue }));
+    const { Command: C, RgbFlag, SettingsFlag, StatusLedMode } = schema;
+    check(schema.decodeStatusLed(await cmd(C.GET_STATUS_LED)).mode === StatusLedMode.AUTO, 'GET_STATUS_LED: AUTO at boot');
+    await cmd(C.SET_STATUS_LED, schema.encodeSetStatusLed({ mode: StatusLedMode.OFF }));
+    check(schema.decodeStatusLed(await cmd(C.GET_STATUS_LED)).mode === StatusLedMode.OFF, 'SET_STATUS_LED sets the override');
+    check((await rejects(cmd(C.SET_STATUS_LED, schema.encodeSetStatusLed({ mode: 3 }))))?.code === 'OUT_OF_RANGE'
+        && fake.statusLedMode === StatusLedMode.OFF, 'SET_STATUS_LED mode 3: OUT_OF_RANGE');
+    await cmd(C.LOCATE);
+    check(fake.locates === 1, 'LOCATE');
+    const get = async () => schema.decodeRgb(await cmd(C.GET_RGB));
+    const boot = await get();
+    check(boot.maxCount === 64 && boot.count === 1 && boot.colours[0].blue === 3 && boot.bootCount === 1,
+        'GET_RGB at boot: max_count 64 and the boot colours');
+    await cmd(C.SET_RGB, schema.encodeSetRgb({ flags: RgbFlag.CURRENT, colours: rgb([4, 4, 4], [5, 5, 5], [6, 6, 6]) }));
+    await cmd(C.SET_RGB, schema.encodeSetRgb({ flags: RgbFlag.CURRENT, colours: rgb([7, 7, 7]) }));
+    const current = await get();
+    check(current.count === 3 && current.colours.map(c => c.red).join() === '7,5,6',
+        'SET_RGB: count is the most LEDs set since boot, and LEDs after count keep their colours');
+    const outOfRange = [];
+    for (const [flags, colours] of [[0, rgb([1, 1, 1])], [RgbFlag.CURRENT | 4, rgb([1, 1, 1])], [RgbFlag.CURRENT, []],
+        [RgbFlag.BOOT, []], [RgbFlag.CURRENT | RgbFlag.BOOT, []], [4, []],
+        [RgbFlag.BOOT, rgb(...Array.from({ length: 65 }, () => [1, 1, 1]))]]) {
+        outOfRange.push((await rejects(cmd(C.SET_RGB, schema.encodeSetRgb({ flags, colours }))))?.code);
+    }
+    check(outOfRange.every(c => c === 'OUT_OF_RANGE') && fake.bootColours.join() === '1,2,3',
+        `SET_RGB's OUT_OF_RANGE cases, count 0 with any flags among them, and the boot colours kept (${outOfRange})`);
+    const s = schema.decodeSettings(await cmd(C.GET_SETTINGS));
+    await cmd(C.SET_SETTINGS, schema.encodeSettings({ ...s, flags: SettingsFlag.STATUS_LED_DISABLED }));
+    check(schema.decodeSettings(await cmd(C.GET_SETTINGS)).flags === SettingsFlag.STATUS_LED_DISABLED,
+        'SET_SETTINGS keeps STATUS_LED_DISABLED');
+    check((await rejects(cmd(C.SET_SETTINGS, schema.encodeSettings({ ...s, flags: 8 }))))?.code === 'OUT_OF_RANGE',
+        'SET_SETTINGS with a reserved flag: OUT_OF_RANGE');
+    check(fake.closes.length === 0, 'fake saw no protocol errors');
+    airfrog.close();
+}
+{
+    const { fake, host } = serve({ rgbStoreError: 13 });
+    const airfrog = await Airfrog.connect(host);
+    const e = await rejects(airfrog.airfrogCmd(schema.Command.SET_RGB, schema.encodeSetRgb({
+        flags: schema.RgbFlag.CURRENT | schema.RgbFlag.BOOT, colours: [{ red: 1, green: 1, blue: 1 }] }), 1000));
+    check(e?.code === 'NO_SPACE' && fake.colours[0][0] === 0 && fake.bootColours.join() === '0,0,0',
+        'SET_RGB: storing the boot colours fails before the current colours are set');
+    airfrog.close();
+}
+{
+    const { host } = serve();
+    const airfrog = await Airfrog.connect(host);
+    const rgb = schema.decodeRgb(await airfrog.airfrogCmd(schema.Command.GET_RGB, new Uint8Array(0), 1000));
+    check(rgb.count === 1 && rgb.bootCount === 1 && [...rgb.colours, ...rgb.bootColours].every(c => !c.red && !c.green && !c.blue),
+        'GET_RGB at boot without stored boot colours: the default, one colour off');
+    airfrog.close();
+}
+for (const [command, length] of [[0x25, 1], [0x26, 3], [0x27, 1], [0x28, 1], [0x29, 3], [0x29, 7]]) {
+    const { fake, host } = serve();
+    const airfrog = await Airfrog.connect(host);
+    const fields = new Uint8Array(length);
+    fields[0] = 1;
+    fields[2] = 2;
+    await rejects(airfrog.airfrogCmd(command, fields, 1000));
+    check(fake.closes.join() === '4000', `command 0x${command.toString(16)} with ${length} bytes closes with 4000`);
+}
+
 process.stdout.write(failures ? `${failures} FAILED\n` : 'all passed\n');
 process.exit(failures ? 1 : 0);

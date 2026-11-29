@@ -56,7 +56,8 @@ export class Page {
         const v = this.setup.views;
         this.panes = Object.fromEntries([...tabs.map(t => [t.id, t.element]),
             ['network', h('div', {}, v.wifi.element, v.join.element, v.hostname.element, v.wifiAp.element)],
-            ['system', h('div', {}, v.about.element, v.firmware.element, v.password.element, v.websites.element)],
+            ['system', h('div', {}, v.about.element, v.firmware.element, v.password.element, v.websites.element,
+                v.statusLed.element)],
             ['advanced', h('div', {}, ...advanced, v.targetSettings.element)]]);
         const names = [...tabs.map(t => [t.id, t.name]), ['network', PAGE.NETWORK_TAB], ['system', PAGE.SYSTEM_TAB],
             ['advanced', PAGE.ADVANCED_TAB]];

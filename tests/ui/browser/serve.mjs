@@ -26,8 +26,9 @@
 // Airfrog's setup, ?tab=ID on that tab. ?via=N is HELLO's interface, and
 // ?keys=HEX,HEX and ?manifest=URL HELLO's release keys and manifest_url, and
 // ?newkeys=HEX,HEX and ?newmanifest=URL the firmware's after an update.
-// ?fullaccess=URL,URL is the Airfrog manifest's full_access_websites, and
-// ?recovery has recovery through the target on.
+// ?fullaccess=URL,URL is the Airfrog manifest's full_access_websites,
+// ?recovery has recovery through the target on and ?ledoff has the status LED
+// disabled.
 
 import fs from 'node:fs';
 import http from 'node:http';

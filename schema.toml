@@ -433,6 +433,11 @@ REMOVE_AUTHORISED_WEBSITE = { value = 0x21 }
 ADD_HOST_ALIAS = { value = 0x22 }
 REMOVE_HOST_ALIAS = { value = 0x23 }
 SET_WIFI_AP = { value = 0x24 }
+GET_STATUS_LED = { value = 0x25 }
+SET_STATUS_LED = { value = 0x26 }
+LOCATE = { value = 0x27 }
+GET_RGB = { value = 0x28 }
+SET_RGB = { value = 0x29 }
 
 [enums.hello_flag]
 comment = "HELLO's flags."
@@ -643,6 +648,32 @@ hex = true
 [enums.setting.values]
 RECOVERY = { bit = 0 }
 WIFI_POWER_SAVE = { bit = 1 }
+STATUS_LED_DISABLED = { bit = 2 }
+
+[enums.status_led_mode]
+comment = "GET_STATUS_LED's and SET_STATUS_LED's mode."
+prefix = "STATUS_LED_"
+c_prefix = "STATUS_LED_MODE_"
+c_enum = true
+rust = { public = true }
+type = "StatusLedMode"
+js = { object = true }
+[enums.status_led_mode.values]
+AUTO = { value = 0, comment = "No override." }
+OFF = { value = 1 }
+ON = { value = 2 }
+
+[enums.rgb_flag]
+comment = "SET_RGB's flags."
+prefix = "RGB_"
+c_prefix = "RGB_FLAG_"
+rust = { type = "u16" }
+type = "RgbFlag"
+js = { object = true }
+hex = true
+[enums.rgb_flag.values]
+CURRENT = { bit = 0, comment = "Set the current RGB LED colours." }
+BOOT = { bit = 1, comment = "Store the boot colours." }
 
 [enums.scan_flag]
 comment = "WIFI_SCAN's flags."
@@ -749,7 +780,7 @@ type = "WasmReason"
 js = { object = true }
 [enums.wasm_reason.values]
 NONE = { value = 0 }
-RAN_TOO_LONG = { value = 1 }
+TIMED_OUT = { value = 1 }
 CRASHED = { value = 2 }
 NOT_ENOUGH_MEMORY = { value = 3 }
 OTHER_WAMR_VERSION = { value = 4, comment = "Built for another WAMR version." }
@@ -1084,6 +1115,48 @@ fields = [
     { name = "wifi_rescan_s", type = "u32", max = true },
     { name = "wifi_rescan_db", type = "u16" },
     { name = "reserved", type = "reserved", size = 2, optional = true },
+]
+
+[layouts.STATUS_LED]
+doc = "#### GET_STATUS_LED"
+comment = "GET_STATUS_LED's response."
+fields = [
+    { name = "mode", type = "u16" },
+]
+
+[layouts.SET_STATUS_LED]
+doc = "#### SET_STATUS_LED"
+fields = [
+    { name = "mode", type = "u16" },
+]
+
+[layouts.RGB]
+doc = "#### GET_RGB"
+comment = "GET_RGB's response."
+fields = [
+    { name = "max_count", type = "u16" },
+    { name = "count", type = "u16" },
+    { name = "colours", type = "list", count = "count", entry = "RGB_COLOUR" },
+    { name = "boot_count", type = "u16" },
+    { name = "boot_colours", type = "list", count = "boot_count", entry = "RGB_COLOUR" },
+]
+
+[layouts.RGB_COLOUR]
+doc = "#### GET_RGB"
+doc_table = 2
+comment = "A colour of GET_RGB and SET_RGB."
+fields = [
+    { name = "red", type = "u8" },
+    { name = "green", type = "u8" },
+    { name = "blue", type = "u8" },
+]
+
+[layouts.SET_RGB]
+doc = "#### SET_RGB"
+fields = [
+    { name = "flags", type = "u16" },
+    { name = "count", type = "u16" },
+    { name = "colours", type = "list", count = "count", entry = "RGB_COLOUR" },
 ]
 
 [layouts.OTA_BEGIN]
@@ -1527,7 +1600,7 @@ OUT_OF_RANGE = "{INVALID_VALUE}"
 INSTALL_IN_PROGRESS = "Extension install already in progress."
 EXTENSION_INVALID = "Invalid extension."
 EXTENSION_UNSUPPORTED = "Extension not supported by this Airfrog."
-NO_SPACE = "No room for the extension. Remove an extension, then try again."
+NO_SPACE = "Not enough space on Airfrog."
 IMAGE_INVALID = "{INVALID_FIRMWARE_FILE}"
 NOT_PERMITTED = "Not permitted over this connection."
 SIGNATURE_INVALID = "Invalid signature."
@@ -1709,6 +1782,16 @@ ADD = "Add"
 TOO_MANY = "Too many authorised websites. Maximum {AUTHORISED_WEBSITES_MAX}."
 INVALID = { args = ["website"], comment = "With the website as typed.", text = "Invalid website {website}. Use a host name or IP address with optional http(s):// and :port." }
 EXISTS = { args = ["site"], text = "{site} is already authorised." }
+
+[messages.STATUS_LED]
+comment = "The Status LED card in the System tab."
+[messages.STATUS_LED.entries]
+TITLE = "Status LED"
+ENABLED = "Enabled"
+ENABLED_TIP = "When disabled the status LED is off unless overridden."
+IDENTIFY = "Identify"
+IDENTIFY_TIP = "Flashes the status LED to identify this Airfrog."
+IDENTIFY_FAILED = { comment = "Followed by the reason.", text = "Identify request failed." }
 
 [messages.UI_VERSION_ROW]
 comment = "The About card's row for the Airfrog full user interface's version."
@@ -1929,6 +2012,7 @@ UPDATED = { args = ["name", "version"], text = "Updated {name} to {version}." }
 REMOVING = { args = ["name"], text = "Removing {name}…" }
 REMOVED = { args = ["name"], text = "Removed {name}." }
 INSTALL_FAILED = { comment = "Followed by the reason.", text = "Install failed." }
+NO_SPACE = { comment = "In place of ERRORS.NO_SPACE when an install or update fails with NO_SPACE.", text = "No room for the extension. Remove an extension, then try again." }
 UPDATE_FAILED = { comment = "Followed by the reason.", text = "Update failed." }
 REMOVE_FAILED = { comment = "Followed by the reason.", text = "Remove failed." }
 READ_FAILED = { comment = "Followed by the reason.", text = "Extensions read failed." }
@@ -2202,6 +2286,7 @@ NOT_IP_ADDRESS = "not an IP address"
 NOT_SUBNET_MASK = "not a subnet mask"
 NOT_VERSION = "not a version"
 NOT_WEBSITE = "not a website"
+NOT_COLOUR = "not a colour"
 
 [cli_output.SCAN]
 SCANNING = "Scanning the network ..."
@@ -2353,6 +2438,7 @@ LINE = { args = ["name", "version", "note", "state"], rust_args = ["&str", "&str
 LATEST = { args = ["version"], rust_args = ["&str"], text = " (latest {version})" }
 UNSIGNED = " (unsigned)"
 UNSIGNED_NOT_PERMITTED = "Unsigned extensions and extension packages can only be installed over serial or the Airfrog Access Point started with the recovery button."
+NO_SPACE = "{EXTENSIONS.NO_SPACE}"
 DEPUBLISHED = " ({EXTENSIONS.DEPUBLISHED})"
 RUNNING = "{RUNNING}"
 STOPPED = "{STOPPED}"
@@ -2544,3 +2630,25 @@ NO_RECOVERY_FIRMWARE = "Recovery firmware release not found."
 UNSUPPORTED_BOARD = { args = ["board"], rust_args = ["&str"], text = "Board not supported for recovery: {board}" }
 INVALID_RECOVERY_FIRMWARE = { args = ["file"], rust_args = ["&str"], text = "Invalid recovery firmware file: {file}" }
 TOO_LARGE = { args = ["max", "file"], rust_args = ["&str", "&str"], text = "Firmware file larger than {max}: {file}" }
+
+[cli_output.LED]
+comment = "airfrog led. A command's success line is displayed only with --verbose."
+STATUS_TITLE = "{STATUS_LED.TITLE}"
+SETTING = "Setting"
+ENABLED = "enabled"
+DISABLED = "disabled"
+OVERRIDE = "Mode"
+AUTO = "auto"
+OFF = "off"
+ON = "on"
+RGB_TITLE = "RGB LED"
+CURRENT = "Current colours"
+BOOT = "Boot colours"
+SAVED = "Status LED setting saved."
+OVERRIDE_SET = "Status LED override set."
+OVERRIDE_CLEARED = "Status LED override cleared."
+CURRENT_SET = "Current colours set."
+BOOT_SAVED = "Boot colours stored."
+LOCATING = "Locate pattern started."
+TOO_MANY = { args = ["max"], rust_args = ["u16"], text = "Colours not set: Airfrog supports at most {max} LEDs." }
+NO_SPACE = "Colours not set: Airfrog's settings storage is full."
