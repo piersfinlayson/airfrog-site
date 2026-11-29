@@ -256,6 +256,10 @@ node tests/js/chrome/models.test.mjs
 The Airfrog internal JS setup module over serial is tested by
 `tests/js/chrome/setup-serial.test.mjs`.
 
+`tests/js/run.sh` fails when airfrog-v2's `apps/airfrog/main/vendor/setup.js`
+or `base.css` differs from `ci/build-setup.sh`'s build. Run airfrog-v2's
+`ci/vendor-setup.sh` and commit airfrog-v2 first.
+
 `tests/js/chrome/interfaces.test.mjs` tests what each interface allows in the
 Airfrog setup and the Airfrog full user interface, in headless Chrome against
 a stand-in Airfrog. Run `ci/test-deps.sh` first.
