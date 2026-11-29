@@ -215,6 +215,16 @@ async function wait(page, expression, timeoutMs) {
     } catch (e) {
         note(`timed out after ${timeoutMs / 1000} s. The page displayed: ${(await page.eval(text).catch(() => '?')).split('\n')[0]}`);
         note(`Airfrog's close codes: ${QEMU ? relay.closes.join() : await page.eval('window.fake.closes.join()')}`);
+        if (!QEMU) {
+            note(`Airfrog received: ${await page.eval(`(async () => {
+                const { AIRFROG_CMD, typeName } = await import('/js/awp.js');
+                const { Command, decodeAirfrogCmd } = await import('/js/schema.js');
+                const names = Object.fromEntries(Object.entries(Command).map(([k, v]) => [v, k]));
+                return window.fake.received.map(m => (m.type === AIRFROG_CMD
+                    ? names[decodeAirfrogCmd(m.payload).command] : typeName(m.type))).join(', '); })()`)
+                .catch(e => e.message)}`);
+        }
+        note(`The page's console: ${page.console.join(' | ')}`);
         return false;
     }
 }
