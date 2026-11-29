@@ -11,17 +11,15 @@
 // Usage: node tests/js/chrome/setup-serial.test.mjs
 //   CHROME  Chrome's path (default: macOS's)
 
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 import { PASSWORD, PASSWORD_RULE } from '../../../js/messages.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 
 let failures = 0;
@@ -41,17 +39,9 @@ const server = http.createServer((req, res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-serial-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
-    '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-let port = null;
-for (let i = 0; i < 100 && !port; i++) {
-    await new Promise(r => setTimeout(r, 100));
-    try {
-        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+const { chrome, port } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+    '--no-first-run', '--no-default-browser-check', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 
 /** Clicks the button with this text in the card with this title. */

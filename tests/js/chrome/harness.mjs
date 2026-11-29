@@ -77,6 +77,42 @@ function siteFile(host, urlPath) {
 }
 
 /**
+ * Starts CHROME and waits up to 10 s for its DevTools port.
+ * @param {string} profile the --user-data-dir in args
+ * @param {string[]} args
+ * @returns {Promise<{chrome: import('node:child_process').ChildProcess, port: string[]}>}
+ *          port: DevToolsActivePort's lines, the port and the WebSocket path
+ * @throws with Chrome's stderr, and its exit code or signal if it exited
+ */
+export async function startChrome(profile, args) {
+    const chrome = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    const keep = (text) => { stderr += text; };
+    chrome.stderr.setEncoding('utf8').on('data', keep);
+    chrome.on('error', (e) => { stderr += e.message; });
+
+    let port = null;
+    for (let i = 0; i < 100 && !port; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        try {
+            port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
+        } catch (e) {
+            // Not written yet
+        }
+    }
+    if (!port) {
+        let exit = null;
+        if (chrome.signalCode) exit = `killed by ${chrome.signalCode}`;
+        // Without a pid, Chrome never ran and exitCode is spawn's error number
+        else if (chrome.pid && chrome.exitCode !== null) exit = `exit code ${chrome.exitCode}`;
+        throw new Error(['Chrome didn\'t start', stderr.trimEnd(), exit].filter(Boolean).join('\n'));
+    }
+    // The pipe is still read, so Chrome never blocks writing to it
+    chrome.stderr.off('data', keep);
+    return { chrome, port };
+}
+
+/**
  * Starts the servers and Chrome.
  * @param {{airfrog: string, airfrogPage?: boolean, bridgePort?: number, httpsPort?: number}} options
  *        airfrog: the Airfrog's ADDRESS:PORT. airfrogPage: relay every
@@ -140,26 +176,13 @@ export async function start({ airfrog, airfrogPage = false, bridgePort = 18190, 
     await new Promise(r => page.listen(bridgePort, '127.0.0.1', r));
 
     const profile = path.join(dir, 'profile');
-    const chrome = spawn(CHROME, [
+    const { chrome, port } = await startChrome(profile, [
         '--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run',
         '--no-default-browser-check', '--ignore-certificate-errors',
         `--host-resolver-rules=MAP picoflash.org 127.0.0.1:${httpsPort},MAP onerom.org 127.0.0.1:${httpsPort},` +
         `MAP images.airfrog.org 127.0.0.1:${httpsPort},MAP meta.piers.rocks 127.0.0.1:${httpsPort}`,
         'about:blank',
-    ], { stdio: 'ignore' });
-
-    let port = null;
-    for (let i = 0; i < 100 && !port; i++) {
-        await new Promise(r => setTimeout(r, 100));
-        try {
-            port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-        } catch (e) {
-            // Not written yet
-        }
-    }
-    if (!port) {
-        throw new Error('Chrome didn\'t start');
-    }
+    ]);
     const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 
     return {

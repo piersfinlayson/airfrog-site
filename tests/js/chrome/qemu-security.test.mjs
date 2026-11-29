@@ -35,7 +35,7 @@
 //                  access point from Airfrog's setup.
 //   CHROME         Chrome's path (default: macOS's)
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -43,7 +43,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 import { Airfrog, Interface } from '../../../js/airfrog.js';
 import {
     CONNECTION, EXTENSIONS, HOME_PAGE, NETWORK, PASSWORD_RULE, TARGET_SETTINGS, UPDATE, WIFI_AP,
@@ -57,7 +57,6 @@ const ROOT = path.resolve(HERE, '../../..');
 const V2 = path.resolve(process.env.AIRFROG_V2 ?? path.join(ROOT, '../airfrog-v2'));
 const AIRFROG = process.argv[2] ?? '127.0.0.1:18080';
 const [AIRFROG_HOST, AIRFROG_PORT] = AIRFROG.split(':');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const MANIFEST_PORT = Number(process.env.MANIFEST_PORT ?? 18190);
 const PAGE_PORT = Number(process.env.PAGE_PORT ?? 18196);
 const BASE = `http://127.0.0.1:${MANIFEST_PORT}`;
@@ -246,17 +245,9 @@ await new Promise(r => relay.listen(PAGE_PORT, '127.0.0.1', r));
 // Chrome
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'qemu-security-'));
 const files = fs.mkdtempSync(path.join(os.tmpdir(), 'qemu-security-files-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
-    '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-let port = null;
-for (let i = 0; i < 100 && !port; i++) {
-    await sleep(100);
-    try {
-        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+const { chrome, port } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+    '--no-first-run', '--no-default-browser-check', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 
 const text = `document.querySelector('main').innerText`;

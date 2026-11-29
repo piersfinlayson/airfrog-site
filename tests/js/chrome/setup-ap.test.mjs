@@ -18,11 +18,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 import { NETWORK } from '../../../js/messages.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 18766;
 
 let failures = 0;
@@ -34,17 +33,9 @@ const check = (ok, what) => {
 const server = spawn(process.execPath, [path.join(ROOT, 'tests/ui/browser/serve.mjs'), String(PORT)],
     { stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-ap-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
-    '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-let port = null;
-for (let i = 0; i < 100 && !port; i++) {
-    await new Promise(r => setTimeout(r, 100));
-    try {
-        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+const { chrome, port } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+    '--no-first-run', '--no-default-browser-check', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 const text = `document.querySelector('main').innerText`;
 

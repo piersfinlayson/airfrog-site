@@ -56,6 +56,9 @@ jobs:
       - name: Write the test builds of the setup module and the full user interface
         run: ci/test-deps.sh
 
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Test the full user interface's pages in Chrome
         run: node tests/js/chrome/pages.test.mjs
 

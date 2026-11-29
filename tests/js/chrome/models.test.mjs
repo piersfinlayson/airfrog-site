@@ -17,19 +17,17 @@
 //   CHROME  Chrome's path (default: macOS's)
 
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 import { COMMISSIONING_FIRMWARE } from '../../../js/messages.js';
 import { TEST_KEY, minisig } from '../../ui/minisign.mjs';
 import { ESPTOOL, boardOf, fakeSerial } from './fake-serial.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.json': 'application/json' };
 const TEST_SCHEMA = path.join(ROOT, 'build/test-deps/schema/js/schema.js');
@@ -118,17 +116,9 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 origin = `http://127.0.0.1:${server.address().port}`;
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'commissioning-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
-  '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-let port = null;
-for (let i = 0; i < 100 && !port; i++) {
-  await new Promise((r) => setTimeout(r, 100));
-  try {
-    port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-  } catch (e) {
-    // Not written yet
-  }
-}
+const { chrome, port } = await startChrome(profile, ['--headless=new',
+  `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+  '--no-first-run', '--no-default-browser-check', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 
 /** Opens the page with the fake serial port and board, and selects Connect. */

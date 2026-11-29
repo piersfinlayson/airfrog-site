@@ -31,11 +31,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { minisig, signedFile } from '../../ui/minisign.mjs';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const AIRFROG_EXT = process.env.AIRFROG_EXT ?? 'airfrog-ext';
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SHOTS = process.env.SHOTS ?? path.join(ROOT, 'build/shots/extensions');
 const PORT = 18768;
 const REPO_PORT = 18197;
@@ -141,18 +140,10 @@ const repositoryServer = http.createServer((req, res) => {
 await new Promise(r => repositoryServer.listen(REPO_PORT, '127.0.0.1', r));
 const server = spawn(process.execPath, [path.join(ROOT, 'tests/ui/browser/serve.mjs'), String(PORT)], { stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'extensions-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+const { chrome, port } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
     '--no-first-run', '--no-default-browser-check',
-    '--host-resolver-rules=MAP example.com 127.0.0.1:9,MAP example.org 127.0.0.1:9', 'about:blank'], { stdio: 'ignore' });
-let port = null;
-for (let i = 0; i < 100 && !port; i++) {
-    await new Promise(r => setTimeout(r, 100));
-    try {
-        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+    '--host-resolver-rules=MAP example.com 127.0.0.1:9,MAP example.org 127.0.0.1:9', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
 fs.mkdirSync(SHOTS, { recursive: true });
 

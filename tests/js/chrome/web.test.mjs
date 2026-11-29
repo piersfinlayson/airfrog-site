@@ -22,10 +22,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SITE_PORT = 18770;
 const AIRFROG_PORT = 18771;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;
@@ -70,18 +69,10 @@ await new Promise(r => airfrog.listen(AIRFROG_PORT, '127.0.0.1', r));
 const site = spawn(process.execPath, [path.join(ROOT, 'tests/ui/browser/serve.mjs'), String(SITE_PORT)],
     { stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'web-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+const { chrome, port: devtools } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
     '--no-first-run', '--no-default-browser-check', '--window-size=1280,900',
-    '--host-resolver-rules=MAP airfrog.test 127.0.0.1', 'about:blank'], { stdio: 'ignore' });
-let devtools = null;
-for (let i = 0; i < 100 && !devtools; i++) {
-    await sleep(100);
-    try {
-        devtools = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+    '--host-resolver-rules=MAP airfrog.test 127.0.0.1', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${devtools[0]}${devtools[1]}`);
 
 /** A stand-in for permissions.query, so a test sets the state. */

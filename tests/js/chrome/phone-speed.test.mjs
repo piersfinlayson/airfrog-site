@@ -35,12 +35,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp } from './harness.mjs';
+import { Cdp, startChrome } from './harness.mjs';
 import { CONNECTION } from '../../../js/messages.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const QEMU = process.env.QEMU ?? null;
 const PAGE_PORT = Number(process.env.PAGE_PORT ?? 18770);
 const PAGE = `http://127.0.0.1:${PAGE_PORT}/${QEMU ? '' : 'tests/ui/browser/'}`;
@@ -148,17 +147,9 @@ const admin = (hostname, password, ...args) => execFileSync('python3', [path.joi
     env: { ...process.env, AIRFROG_V2: V2 } }).trim();
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-speed-'));
-const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0',
-    '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-let devtools = null;
-for (let i = 0; i < 100 && !devtools; i++) {
-    await sleep(100);
-    try {
-        devtools = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    } catch (e) {
-        // Not written yet
-    }
-}
+const { chrome, port: devtools } = await startChrome(profile, ['--headless=new',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+    '--no-first-run', '--no-default-browser-check', 'about:blank']);
 const cdp = await Cdp.connect(`ws://127.0.0.1:${devtools[0]}${devtools[1]}`);
 
 const text = `document.querySelector('main').innerText`;
