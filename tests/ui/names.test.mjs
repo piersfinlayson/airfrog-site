@@ -107,7 +107,7 @@ test("every pin of J1 and J2, with the target's names from the pin map", () => {
     assert.equal(by['J1-2'].name, '5V');
     assert.equal(by['J1-3'].name, 'SWDIO / SEL_D');
     assert.deepEqual(by['J1-4'], { pin: 'J1-4', name: 'RUN' });
-    assert.equal(by['J1-10'].name, '');
+    assert.deepEqual(['J1-7', 'J1-9', 'J1-10'].map(p => by[p].name), ['', '', '']);
     assert.equal(by['J2-2'].name, 'SWDIO / SEL_D', 'J2-2 is the same line as J1-3');
     assert.equal(by['J2-3'].name, 'SWCLK');
     assert.deepEqual(['J2-1', 'J2-4', 'J2-5', 'J2-6', 'J2-7', 'J2-8', 'J2-9'].map(p => by[p].name),

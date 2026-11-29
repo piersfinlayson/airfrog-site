@@ -14,12 +14,12 @@ import { RENDERS } from '../../images/renders.js';
 import BOARDS from '../../images/boards.json' with { type: 'json' };
 
 /**
- * Airfrog v0.2.0's connectors. Each pin has Airfrog's own name, or null
+ * Airfrog v0.2.1's connectors. Each pin has Airfrog's own name, or null
  * where it is a line to the target, and J2-2 and J2-3 are the same lines as
  * J1-3 and J1-5.
  */
 export const CONNECTORS = {
-    J1: { pins: ['GND', '5V', null, null, null, null, 'GND', null, 'GND', null] },
+    J1: { pins: ['GND', '5V', null, null, null, null, null, null, null, null] },
     J2: { pins: ['GND', null, null, 'DTR', 'RTS', 'BOOT', 'RXD0', 'TXD0', 'EN'], same: { 2: 'J1-3', 3: 'J1-5' } },
 };
 
