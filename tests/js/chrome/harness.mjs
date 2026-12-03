@@ -7,12 +7,12 @@
 // - An HTTPS server stands in for picoflash.org, onerom.org,
 //   images.airfrog.org and meta.piers.rocks, serving local checkouts and an
 //   Airfrog manifest whose js_library is images.airfrog.org's. Chrome maps
-//   those names to it and ignores its self-signed certificate. A client
-//   library version published in airfrog-images is served from there. Any
-//   other version is served from this repository's js/.
+//   those names to it and ignores its self-signed certificate.
 // - An HTTP server stands in for Airfrog's home page: it serves bridge.html and
 //   relays /api/ws to an Airfrog, so the WebSocket's Host and Origin are the
 //   server's. That Airfrog needs the server's address as a host alias.
+//
+// releasedFile() provides the extension tests with released files.
 //
 // Environment: CHROME, PICOFLASH_DIR, ONEROM_SITE_DIR, AIRFROG_IMAGES_DIR
 // (default: airfrog-images beside this repository).
@@ -59,6 +59,42 @@ function sendFile(res, file) {
     }
 }
 
+const RELEASE = { 'images.airfrog.org': /^\/js\/(v[^/]+)\//, 'picoflash.org': /^\/releases\/(v[^/]+)\// };
+const picoflashReleases = new Map();
+
+/** A directory with the files of the picoflash checkout at tag, or null when it doesn't have that tag. */
+function picoflashRelease(picoflash, tag) {
+    const key = `${picoflash}\0${tag}`;
+    if (!picoflashReleases.has(key)) {
+        let dir = null;
+        try {
+            execFileSync('git', ['-C', picoflash, 'rev-parse', '-q', '--verify', `refs/tags/${tag}`], { stdio: 'ignore' });
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), `picoflash-${tag}-`));
+            process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+            execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', picoflash, 'archive', tag]) });
+        } catch {
+            dir = null;
+        }
+        picoflashReleases.set(key, dir);
+    }
+    return picoflashReleases.get(key);
+}
+
+/**
+ * The local copy of a released file: images.airfrog.org/js/vX/ from
+ * airfrog-images and picoflash.org/releases/vX/ from the picoflash checkout's
+ * tag vX. Null for any other address, or a version that isn't released.
+ */
+export function releasedFile(host, urlPath, picoflash = PICOFLASH) {
+    const p = decodeURIComponent(urlPath.split('?')[0]);
+    const match = RELEASE[host]?.exec(p);
+    if (!match || p.includes('..')) {
+        return null;
+    }
+    const dir = host === 'picoflash.org' ? picoflashRelease(picoflash, match[1]) : path.join(AIRFROG_IMAGES, 'js', match[1]);
+    return dir && fs.existsSync(dir) ? path.join(dir, p.slice(match[0].length)) : null;
+}
+
 /** The local file for a request to one of the HTTPS sites, or null. */
 function siteFile(host, urlPath) {
     const p = decodeURIComponent(urlPath.split('?')[0]);
@@ -69,10 +105,6 @@ function siteFile(host, urlPath) {
         return path.join(PICOFLASH, p.replace(/^\/releases\/v[^/]+\//, '/'));
     }
     if (host === 'images.airfrog.org') {
-        const version = p.match(/^\/js\/v[^/]+\//)?.[0];
-        if (version && fs.existsSync(path.join(AIRFROG_IMAGES, version))) {
-            return path.join(AIRFROG_IMAGES, p);
-        }
         return path.join(AIRFROG_SITE, p.replace(/^\/js\/v[^/]+\//, '/js/'));
     }
     if (host === 'meta.piers.rocks') {
