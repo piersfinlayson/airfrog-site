@@ -43,9 +43,22 @@ export function nameModel(model, name) {
     firmwareNames[model] = name;
 }
 
+/**
+ * An error's or string's text for a message that displays it in brackets,
+ * without its final full stop.
+ */
+export function detail(e) {
+    return (e?.message || String(e)).replace(/\.$/, '');
+}
+
+/** A model's name, or null for one without a name here. */
+export function knownModelName(model) {
+    return MODELS[model]?.name ?? firmwareNames[model] ?? null;
+}
+
 /** A model's name, or Model N for one without a name here. */
 export function modelName(model) {
-    return MODELS[model]?.name ?? firmwareNames[model] ?? VALUES.MODEL(model);
+    return knownModelName(model) ?? VALUES.MODEL(model);
 }
 
 /** Airfrog's MCU and its revision from GET_HW_INFO, for example "ESP32-C3, revision 0.4". */

@@ -5,6 +5,7 @@
 // airfrog.org/commissioning's message for an error and the step to take next,
 // as [message, next].
 
+import { detail } from '../js/setup/format.js';
 import { COMMISSIONING_FIRMWARE } from '../js/messages.js';
 
 export function sentence(e) {
@@ -19,8 +20,11 @@ export function explainStart(err, setup, button) {
   if (setup && err instanceof setup.HelloTimeoutError) {
     return [COMMISSIONING_FIRMWARE.NO_SERIAL_RESPONSE, COMMISSIONING_FIRMWARE.CHECK_SERIAL_WIRING(button)];
   }
-  if (err instanceof DOMException || (setup && err instanceof setup.ClosedError)) {
-    return [COMMISSIONING_FIRMWARE.SERIAL_FAILED(sentence(err)), COMMISSIONING_FIRMWARE.CHECK_ADAPTER];
+  if (setup && err instanceof setup.ClosedError) {
+    return [sentence(err), COMMISSIONING_FIRMWARE.CHECK_ADAPTER];
+  }
+  if (err instanceof DOMException) {
+    return [COMMISSIONING_FIRMWARE.SERIAL_FAILED(detail(err)), COMMISSIONING_FIRMWARE.CHECK_ADAPTER];
   }
   return [sentence(err), COMMISSIONING_FIRMWARE.SELECT_AGAIN(button)];
 }

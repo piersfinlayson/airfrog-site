@@ -93,6 +93,9 @@ def check(directory):
             except (UnicodeDecodeError, OSError):
                 continue
             for number, line in enumerate(lines, 1):
+                # A Rust crate's or module's documentation, as a .md file's.
+                if file.endswith('.rs') and line.lstrip().startswith('//!'):
+                    continue
                 if any(re.search(re.escape(h) + r'(?![\w.-])', line) for h in hosts):
                     found.append('%s:%d: %s' % (os.path.relpath(p, directory), number, line.strip()))
     if found:

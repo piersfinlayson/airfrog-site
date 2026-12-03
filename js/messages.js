@@ -58,7 +58,7 @@ export const CLOSED = {
     NETWORK_SETTINGS_CHANGED: 'Network settings changed.',
 };
 
-const CLOSE_ANOTHER = 'Close another page or program using Airfrog';
+const CLOSE_ANOTHER = 'Close another page';
 
 /** The target's memory over SWD, for the CLI and the memory edit extension. */
 export const MEMORY = {
@@ -97,7 +97,7 @@ export const ERRORS = {
     LOGIN_TIMEOUT: () => `${CLOSED.LOGIN_TIMEOUT} Reconnect.`,
     NETWORK_SETTINGS_CHANGED: () => `${CLOSED.NETWORK_SETTINGS_CHANGED} Reconnect.`,
     CLOSED: (code) => !code ? 'Connection to Airfrog lost.' : `Connection closed by Airfrog (code ${code}).`,
-    INVALID_MESSAGE: () => 'Unrecognised message from Airfrog.',
+    INVALID_MESSAGE: () => 'Invalid message from Airfrog.',
     BUSY: (extension) => !extension ? 'Target in use. Try again later.' : `Target in use by extension "${extension}". Try again later.`,
     NOT_CLAIMED: () => 'Target session expired. Try again.',
     NOT_OFFERED: (name) => name === null || name === undefined ? 'Target state changed. Try again.' : `Extension ${name} doesn't handle commands.`,
@@ -108,13 +108,13 @@ export const ERRORS = {
     INSTALL_IN_PROGRESS: () => 'Extension install already in progress.',
     EXTENSION_INVALID: () => 'Invalid extension.',
     EXTENSION_UNSUPPORTED: () => 'Extension not supported by this Airfrog.',
-    NO_SPACE: () => 'Not enough space on Airfrog.',
+    NO_SPACE: () => 'Airfrog settings storage full.',
     IMAGE_INVALID: () => INVALID_FIRMWARE_FILE,
     NOT_PERMITTED: () => 'Not permitted over this connection.',
     SIGNATURE_INVALID: () => 'Invalid signature.',
     RESTARTING: () => RESTARTING,
     CODE: (code) => ERROR_CODES[code] ?? `Airfrog error ${code}.`,
-    TRANSFER_TOO_LARGE: (len, max) => `Transfer of ${len} bytes is larger than Airfrog's limit of ${max}`,
+    TRANSFER_TOO_LARGE: (len, max) => `Internal error (transfer ${len} bytes, Airfrog limit ${max}).`,
     PIN_NAME: (name) => `Pin name ${name} too long. Maximum 8 characters.`,
     CONNECT: () => 'Airfrog not found. Check its address and network.',
     IO: () => 'Connection to Airfrog failed.',
@@ -144,7 +144,7 @@ export const CONNECTION = {
     LOG_IN: 'Log in',
     PASSWORD: 'Password',
     INVALID_ADDRESS: (host) => `Invalid address ${host}.`,
-    NOT_AIRFROG: 'Not an Airfrog at this address. Check the address.',
+    NOT_AIRFROG: (host) => `${host} isn't an Airfrog. Check the address.`,
     /** Firmware with another manifest address or other release keys, in the airfrog.org UI and its bridge window. */
     OTHER_FIRMWARE: UNSUPPORTED_FIRMWARE,
     /** The heading of the login card's reset fields over the access point started with the recovery button. */
@@ -170,7 +170,7 @@ export const SETTINGS = {
     SAVING: 'Saving…',
     SAVED: 'Saved.',
     SAVE_FAILED: 'Save failed.',
-    READ_FAILED: 'Settings read failed.',
+    READ_FAILED: 'Failed to read settings.',
     /** Airfrog failed a value with OUT_OF_RANGE. */
     INVALID_VALUE: INVALID_VALUE,
     SAVE: 'Save',
@@ -190,7 +190,7 @@ export const NETWORK = {
     /** @returns {LinkedText} the status once the connection through AP mode closes */
     JOINED: (ssid, url) => [`Airfrog joined ${ssid}. Open `, { url }, ' on that network.'],
     /** @returns {LinkedText} */
-    AP_STOPPED: (ssid, url) => ['AP mode stopped. Open ', { url }, ` on ${ssid}.`],
+    AP_STOPPED: (ssid, url) => ['Airfrog Access Point disabled. Open ', { url }, ` on ${ssid}.`],
     HOSTNAME_CHANGED: (name) => `Hostname changed to ${name}.`,
     /** @returns {LinkedText} */
     HOSTNAME_RECONNECT: (name, url) => [`Hostname changed to ${name}. Open `, { url }, " if this page doesn't reconnect."],
@@ -220,15 +220,15 @@ export const NETWORK = {
     POWER_SAVE: 'WiFi power save',
     POWER_SAVE_TIP: 'Uses less power. Airfrog responds more slowly.',
     RESCAN_INTERVAL: 'Rescan interval (s)',
-    RESCAN_INTERVAL_TIP: 'Minimum 60 s. 0: disabled.',
-    INVALID_RESCAN_INTERVAL: 'Invalid rescan interval. Use 0, or 60 s or more.',
+    RESCAN_INTERVAL_TIP: 'How often Airfrog looks for an access point with better signal. Minimum 60 s. 0: disabled.',
+    INVALID_RESCAN_INTERVAL: 'Rescan interval must be 0 or at least 60 s.',
     RESCAN_THRESHOLD: 'Rescan threshold (dB)',
-    RESCAN_THRESHOLD_TIP: '1 to 100 dB.',
-    INVALID_RESCAN_THRESHOLD: 'Invalid rescan threshold. Use 1 to 100 dB.',
+    RESCAN_THRESHOLD_TIP: 'How much better signal must be for Airfrog to move access points. 1 to 100 dB.',
+    INVALID_RESCAN_THRESHOLD: 'Rescan threshold must be 1 to 100 dB.',
     JOIN_TITLE: 'Join a network',
-    JOIN_TIP: 'Connect Airfrog to another WiFi network. Saving disconnects it from its current network.',
+    JOIN_TIP: 'Connects Airfrog to another WiFi network. Saving disconnects Airfrog from its current network.',
     NETWORK_NAME: 'Network name',
-    INVALID_SSID: 'Invalid WiFi network name. Use 1 to 32 characters.',
+    INVALID_SSID: 'WiFi network name must be 1 to 32 characters.',
     SCAN: 'Scan',
     /** A scanned network's padlock. */
     REQUIRES_PASSWORD: 'Requires a password',
@@ -237,27 +237,27 @@ export const NETWORK = {
     PASSWORD_OPTIONAL: 'Password (optional)',
     /** With the password field's value while the stored password is kept. */
     PASSWORD_TIP: (kept) => `${kept}: the stored password. Empty: open network.`,
-    INVALID_PASSWORD: 'Invalid WiFi password. Use 8 to 63 characters, or none for an open network.',
+    INVALID_PASSWORD: 'WiFi password must be 8 to 63 characters, or empty for an open network.',
     STATIC_IP: 'Static IP address',
     STATIC_IP_TIP: 'Assigns Airfrog a fixed IP address instead of one from your router.',
     GATEWAY_OPTIONAL: 'Gateway (optional)',
     DNS_SERVER_OPTIONAL: 'DNS server (optional)',
-    INVALID_IP_ADDRESS: 'Invalid IP address. Use four numbers 0 to 255 separated by dots.',
-    INVALID_SUBNET_MASK: 'Invalid subnet mask. Use four numbers 0 to 255 separated by dots.',
-    INVALID_GATEWAY: 'Invalid gateway. Use four numbers 0 to 255 separated by dots.',
-    INVALID_DNS_SERVER: 'Invalid DNS server. Use four numbers 0 to 255 separated by dots.',
-    ZERO_IP_ADDRESS: "IP address can't be 0.0.0.0.",
+    INVALID_IP_ADDRESS: 'Invalid IP address.',
+    INVALID_SUBNET_MASK: 'Invalid subnet mask.',
+    INVALID_GATEWAY: 'Invalid gateway.',
+    INVALID_DNS_SERVER: 'Invalid DNS server.',
+    ZERO_IP_ADDRESS: 'Invalid IP address.',
     /** A subnet mask of 0.0.0.0 or with its bits not in one run. */
-    SUBNET_MASK_BITS: 'Invalid subnet mask. For example, use 255.255.255.0.',
+    SUBNET_MASK_BITS: 'Invalid subnet mask.',
     SAVE_AND_CONNECT: 'Save and connect',
     /** The Hostname card's title and field. */
     HOSTNAME: 'Hostname',
     HOSTNAME_TIP: 'Name of this Airfrog on your network. Changing it causes Airfrog to disconnect and reconnect.',
-    INVALID_HOSTNAME: 'Invalid hostname. Use 1 to 63 letters, digits and hyphens, not starting or ending with a hyphen.',
+    INVALID_HOSTNAME: 'Hostname must be 1 to 63 letters, digits and hyphens, not starting or ending with a hyphen.',
     HOST_ALIASES: 'Host aliases',
     HOST_ALIASES_TIP: "Other names for Airfrog, for example from your router's DNS. Up to 4, separated by spaces.",
     TOO_MANY_ALIASES: 'Too many host aliases. Maximum 4.',
-    INVALID_ALIAS: (alias) => `Invalid host alias ${alias}. Use up to 253 characters: labels of 1 to 63 letters, digits and hyphens, separated by dots.`,
+    INVALID_ALIAS: (alias) => `Host alias ${alias} must be up to 253 letters, digits, hyphens and dots, with 1 to 63 between dots.`,
 };
 
 /** The Access point card, displayed only over the access point. */
@@ -318,7 +318,7 @@ export const AUTHORISED_WEBSITES = {
     ADD: 'Add',
     TOO_MANY: 'Too many authorised websites. Maximum 8.',
     /** With the website as typed. */
-    INVALID: (website) => `Invalid website ${website}. Use a host name or IP address with optional http(s):// and :port.`,
+    INVALID: (website) => `Website ${website} must be a host name or IP address with optional http(s):// and :port.`,
     EXISTS: (site) => `${site} is already authorised.`,
 };
 
@@ -368,7 +368,7 @@ export const UPDATE = {
     TITLE: 'Firmware',
     VERSION_ROW: 'Version',
     /** LATEST_UNKNOWN's reason when the firmware manifest isn't valid. */
-    INVALID_RELEASE_LIST: 'Invalid release list.',
+    INVALID_RELEASE_LIST: 'Invalid firmware manifest.',
     UPDATE_TO: (version) => `Update to ${version}`,
     RELEASE_NOTES: 'Release notes',
     /** DOWNLOAD_FAILED's reason for an HTTP error. */
@@ -391,13 +391,13 @@ export const TARGET_CARD = {
     CONNECTED: 'Connected',
     IDENTIFYING: 'Identifying…',
     NO_FIRMWARE: (mcu) => `${mcu}, no firmware found`,
-    NO_TARGET: 'No target found',
+    NO_TARGET: 'Not found',
     NO_RESPONSE: 'No response from target. Check J1 wiring and target power.',
     RESET: 'Reset target',
     RESETTING: 'Resetting target…',
     RESET_FAILED: (reason) => `Reset failed. ${reason}`,
     /** The Advanced tab's card's help. */
-    TIP: 'The board Airfrog is connected to.',
+    TIP: 'The microcontroller and board Airfrog is connected to.',
     MCU: 'MCU',
     /** The MCU row when the target doesn't respond over SWD. */
     MCU_NO_RESPONSE: 'No response',
@@ -406,7 +406,7 @@ export const TARGET_CARD = {
     /** The Board row's link to the board type setting. */
     CHANGE: 'Change',
     SERVICES: 'Services',
-    SERVICES_TIP: 'Services clients can use on this target through Airfrog.',
+    SERVICES_TIP: 'Services supported with this target.',
 };
 
 /** The Airfrog pins card. */
@@ -477,7 +477,7 @@ export const CONTROLS = {
 };
 
 /** A reply from Airfrog too short for its fields. */
-export const UNRECOGNISED_REPLY = 'Unrecognised reply from Airfrog. Firmware may be newer than this page.';
+export const UNRECOGNISED_REPLY = 'Invalid reply from Airfrog.';
 
 /** The About card in the System tab. */
 export const ABOUT = {
@@ -501,10 +501,10 @@ export const TARGET_SETTINGS = {
     CHOOSE_BOARD: 'Choose a board.',
     BOOT_WINDOW: 'Boot window (ms)',
     BOOT_WINDOW_TIP: 'Delay after a target reset before Airfrog attempts to identify the target. 0 to 10000 ms. Automatic: the longest boot window of any supported target firmware.',
-    INVALID_BOOT_WINDOW: 'Invalid boot window. Use 0 to 10000 ms.',
+    INVALID_BOOT_WINDOW: 'Boot window must be 0 to 10000 ms.',
     CHANGE_CHECK: 'Target check interval (ms)',
     CHANGE_CHECK_TIP: 'How often Airfrog checks for a target reset or a new target. 0 to 65535 ms. 0: disabled.',
-    INVALID_CHANGE_CHECK: 'Invalid target check interval. Use 0 to 65535 ms.',
+    INVALID_CHANGE_CHECK: 'Target check interval must be 0 to 65535 ms.',
     RECOVERY: 'Airfrog recovery',
     RECOVERY_TIP: 'Whether the target can reinstall Airfrog firmware and erase Airfrog settings when Airfrog boots.',
     /** Below the recovery checkbox, which can't be ticked while recovery can't be enabled. */
@@ -576,7 +576,8 @@ export const EXTENSIONS = {
     FROM_FILE: 'Install from file',
     BACK: 'Back',
     SEARCH: 'Search',
-    FOR: 'For:',
+    /** The aria-label of Install extensions' target checkboxes. */
+    FILTER: 'Filter',
     ANY_TARGET: 'Any target',
     OTHER_TARGETS: 'Other targets',
     COUNT: (shown, total) => `${shown} of ${total} available extensions`,
@@ -597,9 +598,9 @@ export const EXTENSIONS = {
     /** Followed by the reason. */
     REMOVE_FAILED: 'Remove failed.',
     /** Followed by the reason. */
-    READ_FAILED: 'Extensions read failed.',
+    READ_FAILED: 'Failed to read extensions.',
     /** Followed by the reason. */
-    LIST_NOT_LOADED: 'Extension list not loaded.',
+    LIST_NOT_LOADED: 'Extensions manifest not loaded.',
     INVALID_FILE: 'Invalid extension file.',
     /** A downloaded extension image that doesn't match the extension list. */
     CORRUPT: 'Download corrupt. Try again.',
@@ -608,9 +609,9 @@ export const EXTENSIONS = {
     LOADING_UI: (name) => `Loading ${name} UI…`,
     UI_FAILED: (name) => `${name} UI failed to load. Reload the page.`,
     /** connectExtension() in a page that isn't inside the Airfrog UI. */
-    NOT_IN_AIRFROG_UI: 'Not inside the Airfrog UI.',
+    NOT_IN_AIRFROG_UI: 'Open this extension from its tab in the Airfrog UI.',
     /** A request an extension UI can't send, by its name. */
-    NOT_PERMITTED: (name) => `${name} not available to an extension UI.`,
+    NOT_PERMITTED: (name) => `Internal error (${name} not available to an extension UI).`,
 };
 
 /**
@@ -618,7 +619,7 @@ export const EXTENSIONS = {
  * interface and on airfrog.org/commissioning.
  */
 export const RELEASE_LIST = {
-    SIGNATURE: 'Release list signature invalid.',
+    SIGNATURE: 'Invalid firmware manifest signature.',
     INVALID: UPDATE.INVALID_RELEASE_LIST,
 };
 
@@ -638,7 +639,7 @@ export const HOME_PAGE = {
     MANIFEST_INVALID: 'Invalid manifest.',
     NEWER_FIRMWARE: 'Newer firmware required. Update firmware.',
     DOWNLOAD_CORRUPT: 'Download corrupt. Reload the page.',
-    INCOMPLETE: 'Incomplete release.',
+    INCOMPLETE: 'Invalid manifest.',
     START_FAILED: 'Start failed. Reload the page.',
     BRIDGE_NOT_LOADED: (reason) => `Bridge window not loaded. ${reason}`,
     UI_FAILED: 'Airfrog UI failed to load. Reload the page.',
@@ -679,7 +680,7 @@ export const BRIDGE = {
     PROTOCOL_ERROR: (host, site) => `${host} received an unexpected message from ${site}.`,
     BAD_COUNTER_OR_HMAC: (host) => `${host} received a message with an invalid signature or sequence number.`,
     UNKNOWN_CLOSE: (host, code) => `${host} closed the connection with unknown error ${code}.`,
-    TOO_MANY_CONNECTIONS: (host) => `${host} has too many connections. Close another page or program connected to ${host}.`,
+    TOO_MANY_CONNECTIONS: (host) => `${host} has too many connections. Close another page connected to ${host}.`,
     LOGIN_TIMEOUT: (host) => `${host} closed the connection because the login timed out.`,
     TOO_MANY_WEBSITES: (host) => `${host} has too many authorised websites. Revoke one in ${host}'s System tab.`,
     ADD_FAILED: (site, host) => `Failed to add ${site} as an authorised website on ${host}.`,
@@ -705,18 +706,18 @@ export const COMMISSIONING = {
 export const COMMISSIONING_CONNECT = {
     /** The card's title and button. */
     CONNECT: 'Connect',
-    WIRING: 'Wire a USB serial adapter to the Airfrog J2 connector and power the target.',
+    WIRING: "Connect a USB serial adapter to Airfrog's J2 connector and power the target.",
     WIRING_TIP: 'Use a 3.3 V adapter. Wire GND to GND, TX to RX, RX to TX, DTR to DTR and RTS to RTS. The target powers Airfrog.',
     /** Also on the Firmware card. */
     CONNECTING: 'Connecting to Airfrog…',
     /** The card's pill. */
     CONNECTED: 'Connected',
-    UNSUPPORTED_MCU: (mcu) => `Unsupported MCU ${mcu}. Expected ESP32-C3 or ESP32-S3.`,
-    UNSUPPORTED_FLASH: (size) => `Unsupported flash size ${size}. Expected 4 MB.`,
+    UNSUPPORTED_MCU: (mcu) => `Airfrog model not recognised (MCU: ${mcu}).`,
+    UNSUPPORTED_FLASH: (size) => `Airfrog model not recognised (flash: ${size}).`,
     FLASH_UNKNOWN: 'Flash size unknown.',
-    CHECK_WIRING: 'Check adapter wiring to J2, then select Connect.',
+    CHECK_WIRING: 'Check serial adapter wiring to J2, then select Connect.',
     /** With esptool-js's error. */
-    CONNECTION_FAILED: (reason) => `Connection to Airfrog failed. ${reason}`,
+    CONNECTION_FAILED: (reason) => `Connection to Airfrog failed (esptool: ${reason}).`,
     HOLD_BOOT: 'Hold BOOT low while pulling EN low and releasing it, then select Connect.',
     /** The PSRAM row of an ESP32-S3 without PSRAM. */
     NO_PSRAM: 'None',
@@ -729,17 +730,17 @@ export const COMMISSIONING_FIRMWARE = {
     INSTALL_TIP: 'Installs the selected release and erases settings.',
     RETAIN: 'Retain existing',
     RETAIN_TIP: "Leaves the Airfrog's firmware and settings unchanged.",
-    CONFIRM_INSTALL: (version) => `Install firmware ${version}? The Airfrog settings are erased.`,
+    CONFIRM_INSTALL: (version) => `Install firmware ${version}? The Airfrog settings will be erased.`,
     /** CONFIRM_INSTALL's button. */
     INSTALL: 'Install',
-    RELEASE_KEYS_NOT_SET: 'Release keys not set.',
+    RELEASE_KEYS_NOT_SET: 'Internal error (release keys not set).',
     /** A download's name. */
-    RELEASE_LIST: 'Release list',
+    RELEASE_LIST: 'Firmware manifest',
     /** A download's name. */
     FIRMWARE: 'Firmware',
     /** A download's name. */
     RELEASE_VERSION: (version) => `Release v${version}`,
-    DOWNLOAD_FAILED: (download) => `${download} download failed. Check internet access.`,
+    DOWNLOAD_FAILED: (download) => `${download} download failed. Check this browser's internet access.`,
     DOWNLOAD_HTTP: (download, status) => `${download} download failed (HTTP ${status}).`,
     DOWNLOAD_TIMED_OUT: (download) => `${download} download failed (timed out).`,
     DOWNLOAD_CORRUPT: (download) => `${download} download corrupt.`,
@@ -760,7 +761,7 @@ export const COMMISSIONING_FIRMWARE = {
     ERASING: 'Erasing Airfrog flash…',
     INSTALLING: (version) => `Installing firmware ${version}…`,
     /** With esptool-js's error. */
-    WRITE_FAILED: (reason) => `Firmware write failed. ${reason}`,
+    WRITE_FAILED: (reason) => `Firmware write failed (esptool: ${reason}).`,
     CONNECT_TO_RESTART: 'Select Connect to start again.',
     STARTING: 'Starting Airfrog…',
     NOT_RELEASED: (version) => `Firmware ${version} not a published release.`,
@@ -772,8 +773,8 @@ export const COMMISSIONING_FIRMWARE = {
     NO_SERIAL_RESPONSE: 'No response from Airfrog over serial.',
     /** After a serial timeout. button is INSTALL_FIRMWARE or RETAIN, whichever failed. */
     CHECK_SERIAL_WIRING: (button) => `Check serial adapter wiring, then select ${button} again.`,
-    SERIAL_FAILED: (reason) => `Serial port failed. ${reason}`,
-    CHECK_ADAPTER: 'Check the adapter is plugged in, then select Connect.',
+    SERIAL_FAILED: (reason) => `Serial port failed (browser: ${reason}).`,
+    CHECK_ADAPTER: 'Check the serial adapter is connected, then select Connect.',
 };
 
 /** airfrog.org/commissioning's Done card. */
@@ -782,7 +783,7 @@ export const COMMISSIONING_DONE = {
     HOME_PAGE: 'Airfrog home page',
     JOINED: (ssid) => `Joined ${ssid}`,
     COMMISSIONED: 'Airfrog commissioned.',
-    DISCONNECT_ADAPTER: 'Disconnect the adapter from J2.',
+    DISCONNECT_ADAPTER: 'Disconnect the serial adapter from J2.',
 };
 
 /** airfrog.org/web. */

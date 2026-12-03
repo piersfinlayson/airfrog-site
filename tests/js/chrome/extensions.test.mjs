@@ -253,6 +253,9 @@ try {
         `Any target and One ROM ticked: 3 of 4 (${await ui.eval(`document.querySelector('.count').textContent`)})`);
     check(await ui.eval(`[...document.querySelectorAll('.filters label')].filter(l => !l.hidden).map(l => l.textContent).join()`)
         === 'Any target,One ROM,Other targets', 'the checkboxes: Any target, the firmware found, Other targets');
+    check(await ui.eval(`(() => { const f = document.querySelector('.filters');
+        return [f.getAttribute('role'), f.getAttribute('aria-label'), f.textContent.includes('For:')].join(); })()`)
+        === 'group,Filter,false', 'the checkboxes are a group labelled Filter, without For:');
     check(await ui.eval(avail) === 'Hello v0.2.0 Any target / Local Test v1.0.0 Any target / One Rom Test v1.0.0 One ROM',
         `every extension sorted by name, with version and target (${await ui.eval(avail)})`);
     check(await ui.eval(`[...document.querySelectorAll('ul.avail a.name')].find(a => a.textContent === 'Local Test').href`) === 'https://example.com/local-test',
@@ -302,7 +305,7 @@ try {
     const log = await inFrame(ui, LOCAL_UI, frameText);
     check(/Connected\. Target firmware 1\./.test(log), 'the extension UI connects with connectExtension() and receives TARGET');
     check(/Reply 3,2,1\./.test(log), "EXT_CMD reaches the extension's own module");
-    check(/NOT_PERMITTED: AIRFROG_CMD SET_EXTENSIONS not available to an extension UI\./.test(log),
+    check(/NOT_PERMITTED: Internal error \(AIRFROG_CMD SET_EXTENSIONS not available to an extension UI\)\./.test(log),
         'a set command fails without being sent');
     check(/OUT_OF_RANGE: Extension hello not installed\./.test(log), 'EXT_CMD to another extension: not installed');
     check(await ui.eval(`!document.querySelector('iframe[title="Local Test"]').hidden && !/Loading/.test(${msg})`),

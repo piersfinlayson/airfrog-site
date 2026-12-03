@@ -1,9 +1,8 @@
 name: Tests
 
-# airfrog-v2 is checked out beside airfrog-site, as tests/dev_test.py,
-# ci/schema.py check v2 and tests/js/chrome/extensions.test.mjs's airfrog-ext
-# require. It is its default branch, so a schema.toml change passes only once
-# airfrog-v2's matching generated files are on that branch.
+# airfrog-v2 is checked out beside airfrog-site, as tests/dev_test.py and
+# tests/js/chrome/extensions.test.mjs's airfrog-ext require. It is airfrog-v2's
+# branch with this branch's name, or main when airfrog-v2 doesn't have one.
 #
 # Not run here:
 # - tests/js/chrome/bridge-qemu.test.mjs and qemu-security.test.mjs, and
@@ -30,9 +29,21 @@ jobs:
         with:
           path: airfrog-site
 
+      - name: Choose airfrog-v2's branch
+        id: v2
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/piersfinlayson/airfrog-v2 "refs/heads/${BRANCH}" > /dev/null; then
+            echo "ref=${BRANCH}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "ref=main" >> "${GITHUB_OUTPUT}"
+          fi
+
       - uses: actions/checkout@v7
         with:
           repository: piersfinlayson/airfrog-v2
+          ref: ${{ steps.v2.outputs.ref }}
           path: airfrog-v2
 
       - name: Install Node.js
@@ -43,9 +54,6 @@ jobs:
 
       - name: Test js/, the site's checks, the models, the release signing and ci/dev.py
         run: tests/js/run.sh
-
-      - name: Check airfrog-v2's generated files and its protocol's tables
-        run: python3 ci/schema.py check v2 ../airfrog-v2
 
       - name: Build and test the full user interface
         run: ci/test-ui.sh

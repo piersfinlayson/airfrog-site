@@ -258,7 +258,8 @@ test("the release's firmware is checked against its size and SHA-256", async () 
     other[100] ^= 1;
     await assert.rejects(downloadFirmware(offer, fetchOf(other)), /Firmware v0.2.1 \(5e6f7a8b\) download failed \(file corrupt\)\./);
     await assert.rejects(downloadFirmware(offer, fetchOf(image, 404)), /HTTP 404/);
-    await assert.rejects(downloadFirmware(offer, { fetch: async () => { throw new Error('offline'); } }), /offline/);
+    await assert.rejects(downloadFirmware(offer, { fetch: async () => { throw new Error('offline.'); } }),
+        { message: 'Firmware v0.2.1 (5e6f7a8b) download failed (offline).' });
     await assert.rejects(downloadFirmware(offer, { timeoutMs: 10, fetch: (url, { signal }) =>
         new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))) }),
     { message: 'Firmware v0.2.1 (5e6f7a8b) download failed (timed out).' });

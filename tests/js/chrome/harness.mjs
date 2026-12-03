@@ -7,12 +7,15 @@
 // - An HTTPS server stands in for picoflash.org, onerom.org,
 //   images.airfrog.org and meta.piers.rocks, serving local checkouts and an
 //   Airfrog manifest whose js_library is images.airfrog.org's. Chrome maps
-//   those names to it and ignores its self-signed certificate.
+//   those names to it and ignores its self-signed certificate. A client
+//   library version published in airfrog-images is served from there. Any
+//   other version is served from this repository's js/.
 // - An HTTP server stands in for Airfrog's home page: it serves bridge.html and
 //   relays /api/ws to an Airfrog, so the WebSocket's Host and Origin are the
 //   server's. That Airfrog needs the server's address as a host alias.
 //
-// Environment: CHROME, PICOFLASH_DIR, ONEROM_SITE_DIR.
+// Environment: CHROME, PICOFLASH_DIR, ONEROM_SITE_DIR, AIRFROG_IMAGES_DIR
+// (default: airfrog-images beside this repository).
 
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,6 +31,7 @@ const AIRFROG_SITE = path.resolve(HERE, '../../..');
 const BUILDS = path.resolve(AIRFROG_SITE, '../..');
 const PICOFLASH = process.env.PICOFLASH_DIR ?? path.join(BUILDS, 'picoflash');
 const ONEROM_SITE = process.env.ONEROM_SITE_DIR ?? path.join(BUILDS, 'one-rom-site');
+const AIRFROG_IMAGES = process.env.AIRFROG_IMAGES_DIR ?? path.join(AIRFROG_SITE, '..', 'airfrog-images');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const TYPES = {
@@ -65,6 +69,10 @@ function siteFile(host, urlPath) {
         return path.join(PICOFLASH, p.replace(/^\/releases\/v[^/]+\//, '/'));
     }
     if (host === 'images.airfrog.org') {
+        const version = p.match(/^\/js\/v[^/]+\//)?.[0];
+        if (version && fs.existsSync(path.join(AIRFROG_IMAGES, version))) {
+            return path.join(AIRFROG_IMAGES, p);
+        }
         return path.join(AIRFROG_SITE, p.replace(/^\/js\/v[^/]+\//, '/js/'));
     }
     if (host === 'meta.piers.rocks') {

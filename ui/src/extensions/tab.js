@@ -125,7 +125,7 @@ export class ExtensionsTab {
             h('div', { class: 'card-head' }, h('h2', {}, EXTENSIONS.ADD),
                 button(EXTENSIONS.BACK, () => this.#showAdd(false), { class: 'cancel right' })),
             h('label', {}, h('span', {}, EXTENSIONS.SEARCH), this.search),
-            h('div', { class: 'filters' }, h('span', { class: 'muted' }, EXTENSIONS.FOR), this.fAny.element,
+            h('div', { class: 'filters', role: 'group', 'aria-label': EXTENSIONS.FILTER }, this.fAny.element,
                 this.fThis.element, this.fOther.element),
             this.count, h('div', { class: 'add-status' }, this.addMsg), this.avail, this.addConfirm.element);
         this.element = h('div', {}, this.installedView, this.addView);

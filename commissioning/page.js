@@ -17,7 +17,7 @@ import {
 } from './release.js';
 import { ClosedError, HelloTimeoutError, SerialClient, SerialTransport } from '../js/setup/serial.js';
 import { Command, StaState, parseFwInfo } from '../js/setup/protocol.js';
-import { versionText } from '../js/setup/format.js';
+import { detail, versionText } from '../js/setup/format.js';
 import { CHIPS } from '../js/schema.js';
 import { prompt, tip } from '../js/setup/dom.js';
 import * as MESSAGES from '../js/messages.js';
@@ -217,7 +217,7 @@ async function openRom() {
   } catch (err) {
     await closePort();
     if (err instanceof ConnectError) throw err;
-    throw new ConnectError(COMMISSIONING_CONNECT.CONNECTION_FAILED(sentence(err)), COMMISSIONING_CONNECT.HOLD_BOOT);
+    throw new ConnectError(COMMISSIONING_CONNECT.CONNECTION_FAILED(detail(err)), COMMISSIONING_CONNECT.HOLD_BOOT);
   }
 }
 
@@ -440,7 +440,7 @@ async function failed(err, retry) {
     await closePort();
     chip = null;
     pill('connect');
-    fail('firmware', [COMMISSIONING_FIRMWARE.WRITE_FAILED(sentence(err)),
+    fail('firmware', [COMMISSIONING_FIRMWARE.WRITE_FAILED(detail(err)),
       COMMISSIONING_FIRMWARE.CONNECT_TO_RESTART]);
   }
 }

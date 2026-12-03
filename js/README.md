@@ -28,11 +28,9 @@ independent of firmware releases. `setup/` isn't part of it.
 
 Airfrog accepts a WebSocket only from a page it served. `Airfrog.connect()`
 is for the Airfrog home page. Every other site uses `Airfrog.connectBridge()`,
-which opens the bridge window, the Airfrog home page in a window, from a click.
-That window logs in, so
-the password doesn't reach the site, and relays messages. A site connects
-once it is in the Airfrog's authorised websites. An extension UI, in a frame of the
-Airfrog UI, uses `Airfrog.connectExtension()`.
+which opens the bridge window, the Airfrog home page in a window. That window
+logs in, so the password doesn't reach the site, and relays messages. An
+extension UI, in a frame of the Airfrog UI, uses `Airfrog.connectExtension()`.
 
 ```javascript
 import { Airfrog, Service } from './airfrog.js';
@@ -59,14 +57,13 @@ button.onclick = async () => {
 
 **`Airfrog.resetPassword(host, password, { checkHello }?)`**
 - Replaces Airfrog's password without logging in. It sends SET_PASSWORD
-  before LOGIN, with the key in the clear. Airfrog allows it only over the access point started
+  before LOGIN, with the key in the clear. Airfrog allows it only over the Airfrog Access Point started
   with the recovery button, and fails it with `NOT_PERMITTED` elsewhere.
   Airfrog then closes every connection with `PASSWORD_CHANGED`.
 - Returns: `Promise<void>`
 
 **`Airfrog.connectBridge(host)`**
-- Opens the bridge window, which logs in and relays. Call it from
-  a click. Resolves once the user has logged in there, and rejects with
+- Opens the bridge window. Call it from a click. Resolves once the user has logged in there, and rejects with
   `CLOSED` when the user closes that window first, and with `ACCESS_POINT`
   when it opened over the Airfrog Access Point.
 - Returns: `Promise<Airfrog>`
@@ -111,7 +108,7 @@ Requests are sent one at a time, in the order they are made.
 | `identify(flags, firmware)` | IDENTIFY's result for each firmware ID |
 | `setPassword(password)` | Sets, changes or removes Airfrog's password |
 | `getWifiAp()` | GET_WIFI_AP's fields: `{ state, stations, ipv4, ipv6, ssid }` |
-| `setWifiAp(ssid, password)` | Sets the access point's name and password with SET_WIFI_AP |
+| `setWifiAp(ssid, password)` | Sets the Airfrog Access Point network name and password with SET_WIFI_AP |
 | `getExtensions()` | GET_EXTENSIONS's entries: `[{ name, flags, wasmState, wasmReason, model, wamr }]`, `wamr` as `'2.4.5'` |
 | `installExtension(image, flags, signature?)` | Installs or updates an extension image with EXT_BEGIN, EXT_WRITE and EXT_FINISH. `flags` are `SetExtensionFlag`'s. `signature` is the image's 74 bytes, or `null` for an unsigned image |
 | `removeExtension(name)` | Removes an extension with EXT_REMOVE |
@@ -136,11 +133,11 @@ Requests are sent one at a time, in the order they are made.
   access the Airfrog UI encrypts K with its own connection's key. Airfrog
   then closes every
   connection with `PASSWORD_CHANGED`. The password rule isn't checked here.
-- `setWifiAp()` works only over the access point, and fails with
-  `NOT_PERMITTED` elsewhere. Airfrog then restarts the access point, which
+- `setWifiAp()` only works over the Airfrog Access Point, and fails with
+  `NOT_PERMITTED` elsewhere. Airfrog then restarts the Airfrog Access Point, which
   closes the connections over it.
 - Airfrog checks an extension's signature against its release keys. It
-  installs an unsigned extension only over serial or the access point
+  installs an unsigned extension only over serial or the Airfrog Access Point
   started with the recovery button, and fails it with `NOT_PERMITTED`
   elsewhere.
 
@@ -186,7 +183,7 @@ then its own, for example `RESET_RESET_BOOT`.
 `TRANSFER_FAILED`, `NOT_RUNNING`, `MEMORY_FAULT`, `OUT_OF_RANGE`,
 `INSTALL_IN_PROGRESS`, `EXTENSION_INVALID`, `EXTENSION_UNSUPPORTED`,
 `NO_SPACE`, `IMAGE_INVALID`, `RESTARTING`, `SIGNATURE_INVALID`, `CODE`,
-`PIN_NAME`, `TRANSFER_TOO_LARGE` and `NOT_PERMITTED`. Its `message` is for
+`PIN_NAME`, `TRANSFER_TOO_LARGE`, `NOT_PERMITTED` and `ACCESS_POINT`. Its `message` is for
 the person using the page. Its `detail` is BUSY's extension name (empty when
 a client holds the claim), PASSWORD_REQUIRED's `Hello`,
 ITERATIONS_TOO_LOW's iterations, LOGIN_BLOCKED's seconds, CLOSED's close
@@ -205,7 +202,7 @@ displays its state, the login and its buttons. `checkHello` is as for
 Airfrog's authorised websites, and displays Allow and Cancel for any other. Without a website's
 origin in the hash the window loads the Airfrog home page.
 
-When the Airfrog full user interface doesn't load in the bridge window, the
+When the Airfrog UI doesn't load in the bridge window, the
 home page posts a close with the reason to the opener.
 
 The window posts only to that origin and accepts messages only from
@@ -222,34 +219,35 @@ message }`, the `AirfrogError`, with the window's reason as its message.
 
 ## messages.js
 
-Every text the pages display, which pages refer to (the style guide's "One
-source"). Among them are `ERRORS`, each `AirfrogError` code's text, the texts
-for closes and reconnecting, `FIRMWARE`, each supported firmware's name,
-`targetState()`, the target's state as "TARGET: STATE", and `SERVICES`, each
-service's name, operations and description. `AirfrogError`'s message is its
-code's text from here. `ci/schema.py` generates `messages.js` from
-`schema.toml`.
+`messages.js` includes:
+
+- `ERRORS`, each `AirfrogError` code's text
+- the texts for closes and reconnecting
+- `FIRMWARE`, each supported firmware's name
+- `targetState()`, the target's state as "TARGET: STATE"
+- `SERVICES`, each service's name, operations and description
+
+`AirfrogError`'s message is its code's text from here.
 
 ## setup/
 
-The Airfrog internal JS setup module: its connection and login, its Network,
-System and Advanced tabs and its target settings, with their codecs and
-checks, and `releases.js`, which checks the firmware manifest.
+The Airfrog internal JS setup module. `releases.js` checks the firmware
+manifest.
 `ci/build-setup.sh` bundles `setup/index.js` into `build/setup/setup.js`.
 Airfrog's firmware serves that file at `/setup.js` (airfrog-v2's
 `ci/vendor-setup.sh` copies it in), and each firmware release publishes it at
 `SETUP_MODULE` (`urls.toml`).
 
-- The Airfrog setup is its `localPage()`. Over the access point it displays
-  `HOME_PAGE.ACCESS_POINT` and doesn't display a release, whatever the home page
-  passes.
-- The Airfrog full user interface imports the copy its Airfrog serves, and adds
+- The Airfrog setup is its `localPage()`. Over the Airfrog Access Point it
+  displays `HOME_PAGE.ACCESS_POINT` and doesn't display a release, whatever
+  the home page passes.
+- The Airfrog UI imports the copy its Airfrog serves, and adds
   its Target tab and its engineering detail to its `Page`.
 - airfrog.org/commissioning imports the copy of the release Airfrog runs and
   runs `mountSerial()` with a `SerialTransport` over Web Serial.
 
-`API` is the module's interface version, which the Airfrog full user interface
-checks.
+`API` is the module's interface version, which the Airfrog UI and
+airfrog.org/commissioning check.
 
 ## Tests
 
@@ -259,18 +257,18 @@ tests/js/run.sh
 
 This tests the modules against a fake Airfrog, directly and through a fake
 bridge, and `bridge.js` against a fake page.
-`tests/js/chrome/bridge-qemu.test.mjs` programs QEMU Airfrog through the
-bridge in headless Chrome, and `tests/js/chrome/qemu-security.test.mjs` runs the
-Airfrog setup and the Airfrog full user interface against QEMU Airfrog over
+`tests/js/chrome/bridge-qemu.test.mjs` programs a target through QEMU Airfrog
+and the bridge in headless Chrome, and `tests/js/chrome/qemu-security.test.mjs` runs the
+Airfrog setup and the Airfrog UI against QEMU Airfrog over
 each interface. How to run each is in its header comment.
 
 These run in headless Chrome against a fake Airfrog:
 
 - `tests/js/chrome/setup-serial.test.mjs`: the Airfrog internal JS setup module,
   as bundled, over serial.
-- `tests/js/chrome/setup-ap.test.mjs`: the Airfrog full user interface through
-  AP mode after Airfrog joins its network.
-- `tests/js/chrome/pages.test.mjs`: the Airfrog full user interface and
+- `tests/js/chrome/setup-ap.test.mjs`: the Airfrog UI through
+  the Airfrog Access Point after Airfrog joins its network.
+- `tests/js/chrome/pages.test.mjs`: the Airfrog UI and
   the Airfrog setup, their tabs, messages and tooltips.
 - `tests/js/chrome/interfaces.test.mjs`: what each interface HELLO reports
-  allows in the Airfrog full user interface and the Airfrog setup.
+  allows in the Airfrog UI and the Airfrog setup.

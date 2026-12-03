@@ -128,10 +128,26 @@ test('fails at once when the connection closes', async () => {
     assert.ok(e instanceof ClosedError);
     assert.equal(e.message, 'Serial connection to Airfrog closed.');
     assert.ok(e.elapsed < 1000, String(e.elapsed));
-    assert.deepEqual(explainStart(e, MODULE), ['Serial port failed. Serial connection to Airfrog closed.',
-      'Check the adapter is plugged in, then select Connect.']);
+    assert.deepEqual(explainStart(e, MODULE), ['Serial connection to Airfrog closed.',
+      'Check the serial adapter is connected, then select Connect.']);
     return true;
   });
+});
+
+test("a lost connection's reason is in brackets without its full stop", async () => {
+  const serial = new SerialClient({
+    readable: new ReadableStream({ start: (c) => c.error(new Error('The device has been lost.')) }),
+    writable: new WritableStream(),
+  });
+  await assert.rejects(serial.command(Command.GET_HOSTNAME, undefined, { timeout: 1000 }),
+    { message: 'Serial connection to Airfrog failed (The device has been lost).' });
+  await serial.close();
+});
+
+test("the browser's serial port error is in brackets", () => {
+  assert.deepEqual(explainStart(new DOMException('Failed to open serial port.', 'NetworkError'), MODULE),
+    ['Serial port failed (browser: Failed to open serial port).',
+      'Check the serial adapter is connected, then select Connect.']);
 });
 
 test('takes only a message with RESPONSE set as the response', async () => {

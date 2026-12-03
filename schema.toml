@@ -1532,7 +1532,7 @@ NETWORK_SETTINGS_CHANGED = "Network settings changed."
 
 [messages.CLOSE_ANOTHER]
 export = false
-text = "Close another page or program using Airfrog"
+text = "Close another page"
 
 [messages.MEMORY]
 comment = "The target's memory over SWD, for the CLI and the memory edit extension."
@@ -1580,7 +1580,7 @@ CLOSED = { args = ["code"], rust_args = ["Option<u16>"], cases = [
     { falsy = true, text = "Connection to Airfrog lost." },
     { text = "Connection closed by Airfrog (code {code})." },
 ] }
-INVALID_MESSAGE = "Unrecognised message from Airfrog."
+INVALID_MESSAGE = "Invalid message from Airfrog."
 BUSY = { args = ["extension"], rust_args = ["&str"], cases = [
     { falsy = true, text = "Target in use. Try again later." },
     { text = 'Target in use by extension "{extension}". Try again later.' },
@@ -1600,13 +1600,13 @@ OUT_OF_RANGE = "{INVALID_VALUE}"
 INSTALL_IN_PROGRESS = "Extension install already in progress."
 EXTENSION_INVALID = "Invalid extension."
 EXTENSION_UNSUPPORTED = "Extension not supported by this Airfrog."
-NO_SPACE = "Not enough space on Airfrog."
+NO_SPACE = "Airfrog settings storage full."
 IMAGE_INVALID = "{INVALID_FIRMWARE_FILE}"
 NOT_PERMITTED = "Not permitted over this connection."
 SIGNATURE_INVALID = "Invalid signature."
 RESTARTING = "{RESTARTING}"
 CODE = { args = ["code"], rust_args = ["u16"], lookup = "ERROR_CODES", text = "Airfrog error {code}." }
-TRANSFER_TOO_LARGE = { args = ["len", "max"], rust_args = ["usize", "u32"], text = "Transfer of {len} bytes is larger than Airfrog's limit of {max}" }
+TRANSFER_TOO_LARGE = { args = ["len", "max"], rust_args = ["usize", "u32"], text = "Internal error (transfer {len} bytes, Airfrog limit {max})." }
 PIN_NAME = { args = ["name"], rust_args = ["&str"], text = "Pin name {name} too long. Maximum {PIN_NAME_LEN} characters." }
 CONNECT = "Airfrog not found. Check its address and network."
 IO = "Connection to Airfrog failed."
@@ -1632,7 +1632,7 @@ FORGOTTEN_AP = { comment = "In place of FORGOTTEN over the access point, other t
 LOG_IN = { comment = "The login card's title and button.", text = "Log in" }
 PASSWORD = "Password"
 INVALID_ADDRESS = { args = ["host"], text = "Invalid address {host}." }
-NOT_AIRFROG = "Not an Airfrog at this address. Check the address."
+NOT_AIRFROG = { args = ["host"], text = "{host} isn't an Airfrog. Check the address." }
 OTHER_FIRMWARE = { comment = "Firmware with another manifest address or other release keys, in the airfrog.org UI and its bridge window.", text = "{UNSUPPORTED_FIRMWARE}" }
 RESET_PASSWORD = { comment = "The heading of the login card's reset fields over the access point started with the recovery button.", text = "Reset password" }
 CLOSED = { comment = "A connection closed by this page, or closed before a command.", text = "Connection to Airfrog closed." }
@@ -1655,7 +1655,7 @@ comment = "Reading and saving Airfrog's settings."
 SAVING = "Saving…"
 SAVED = "Saved."
 SAVE_FAILED = "Save failed."
-READ_FAILED = "Settings read failed."
+READ_FAILED = "Failed to read settings."
 INVALID_VALUE = { comment = "Airfrog failed a value with OUT_OF_RANGE.", text = "{INVALID_VALUE}" }
 SAVE = "Save"
 
@@ -1670,7 +1670,7 @@ JOINING_RECONNECT = { args = ["ssid", "url"], linked = true, text = "Airfrog joi
 NOT_JOINED = { args = ["ssid"], text = "Airfrog failed to connect to {ssid}. Check the network name and password, then select Save and connect." }
 AP_JOINED = { args = ["ssid", "url"], linked = true, comment = "The warning card while this page uses AP mode after Airfrog joined ssid.", text = "Airfrog joined {ssid}. The Airfrog Access Point will be disabled in 2 minutes. Open {url} on {ssid}." }
 JOINED = { args = ["ssid", "url"], linked = true, comment = "The status once the connection through AP mode closes.", text = "Airfrog joined {ssid}. Open {url} on that network." }
-AP_STOPPED = { args = ["ssid", "url"], linked = true, text = "AP mode stopped. Open {url} on {ssid}." }
+AP_STOPPED = { args = ["ssid", "url"], linked = true, text = "Airfrog Access Point disabled. Open {url} on {ssid}." }
 HOSTNAME_CHANGED = { args = ["name"], text = "Hostname changed to {name}." }
 HOSTNAME_RECONNECT = { args = ["name", "url"], linked = true, text = "Hostname changed to {name}. Open {url} if this page doesn't reconnect." }
 WIFI_TITLE = "WiFi"
@@ -1698,39 +1698,39 @@ STOP_AP_MODE = "Stop AP mode"
 POWER_SAVE = "WiFi power save"
 POWER_SAVE_TIP = "Uses less power. Airfrog responds more slowly."
 RESCAN_INTERVAL = "Rescan interval (s)"
-RESCAN_INTERVAL_TIP = "Minimum 60 s. 0: disabled."
-INVALID_RESCAN_INTERVAL = "Invalid rescan interval. Use 0, or {RESCAN_MIN_S} s or more."
+RESCAN_INTERVAL_TIP = "How often Airfrog looks for an access point with better signal. Minimum {RESCAN_MIN_S} s. 0: disabled."
+INVALID_RESCAN_INTERVAL = "Rescan interval must be 0 or at least {RESCAN_MIN_S} s."
 RESCAN_THRESHOLD = "Rescan threshold (dB)"
-RESCAN_THRESHOLD_TIP = "1 to 100 dB."
-INVALID_RESCAN_THRESHOLD = "Invalid rescan threshold. Use 1 to {RESCAN_DB_MAX} dB."
+RESCAN_THRESHOLD_TIP = "How much better signal must be for Airfrog to move access points. 1 to {RESCAN_DB_MAX} dB."
+INVALID_RESCAN_THRESHOLD = "Rescan threshold must be 1 to {RESCAN_DB_MAX} dB."
 JOIN_TITLE = "Join a network"
-JOIN_TIP = "Connect Airfrog to another WiFi network. Saving disconnects it from its current network."
+JOIN_TIP = "Connects Airfrog to another WiFi network. Saving disconnects Airfrog from its current network."
 NETWORK_NAME = "Network name"
-INVALID_SSID = "Invalid WiFi network name. Use 1 to {SSID_MAX} characters."
+INVALID_SSID = "WiFi network name must be 1 to {SSID_MAX} characters."
 SCAN = "Scan"
 REQUIRES_PASSWORD = { comment = "A scanned network's padlock.", text = "Requires a password" }
 NOT_SUPPORTED = { comment = "A scanned network whose security Airfrog doesn't support.", text = "Not supported" }
 PASSWORD_OPTIONAL = "Password (optional)"
 PASSWORD_TIP = { args = ["kept"], comment = "With the password field's value while the stored password is kept.", text = "{kept}: the stored password. Empty: open network." }
-INVALID_PASSWORD = "Invalid WiFi password. Use {WIFI_PASSWORD_MIN} to {WIFI_PASSWORD_MAX} characters, or none for an open network."
+INVALID_PASSWORD = "WiFi password must be {WIFI_PASSWORD_MIN} to {WIFI_PASSWORD_MAX} characters, or empty for an open network."
 STATIC_IP = "Static IP address"
 STATIC_IP_TIP = "Assigns Airfrog a fixed IP address instead of one from your router."
 GATEWAY_OPTIONAL = "Gateway (optional)"
 DNS_SERVER_OPTIONAL = "DNS server (optional)"
-INVALID_IP_ADDRESS = "Invalid IP address. Use four numbers 0 to 255 separated by dots."
-INVALID_SUBNET_MASK = "Invalid subnet mask. Use four numbers 0 to 255 separated by dots."
-INVALID_GATEWAY = "Invalid gateway. Use four numbers 0 to 255 separated by dots."
-INVALID_DNS_SERVER = "Invalid DNS server. Use four numbers 0 to 255 separated by dots."
-ZERO_IP_ADDRESS = "IP address can't be 0.0.0.0."
-SUBNET_MASK_BITS = { comment = "A subnet mask of 0.0.0.0 or with its bits not in one run.", text = "Invalid subnet mask. For example, use 255.255.255.0." }
+INVALID_IP_ADDRESS = "Invalid IP address."
+INVALID_SUBNET_MASK = "Invalid subnet mask."
+INVALID_GATEWAY = "Invalid gateway."
+INVALID_DNS_SERVER = "Invalid DNS server."
+ZERO_IP_ADDRESS = "Invalid IP address."
+SUBNET_MASK_BITS = { comment = "A subnet mask of 0.0.0.0 or with its bits not in one run.", text = "Invalid subnet mask." }
 SAVE_AND_CONNECT = "Save and connect"
 HOSTNAME = { comment = "The Hostname card's title and field.", text = "Hostname" }
 HOSTNAME_TIP = "Name of this Airfrog on your network. Changing it causes Airfrog to disconnect and reconnect."
-INVALID_HOSTNAME = "Invalid hostname. Use 1 to {HOSTNAME_MAX} letters, digits and hyphens, not starting or ending with a hyphen."
+INVALID_HOSTNAME = "Hostname must be 1 to {HOSTNAME_MAX} letters, digits and hyphens, not starting or ending with a hyphen."
 HOST_ALIASES = "Host aliases"
 HOST_ALIASES_TIP = "Other names for Airfrog, for example from your router's DNS. Up to 4, separated by spaces."
 TOO_MANY_ALIASES = "Too many host aliases. Maximum {HOST_ALIASES_MAX}."
-INVALID_ALIAS = { args = ["alias"], text = "Invalid host alias {alias}. Use up to {HOST_ALIAS_MAX} characters: labels of 1 to {LABEL_MAX} letters, digits and hyphens, separated by dots." }
+INVALID_ALIAS = { args = ["alias"], text = "Host alias {alias} must be up to {HOST_ALIAS_MAX} letters, digits, hyphens and dots, with 1 to {LABEL_MAX} between dots." }
 
 [messages.WIFI_AP]
 comment = "The Access point card, displayed only over the access point."
@@ -1780,7 +1780,7 @@ CONFIRM_REVOKE = { args = ["site"], text = "Are you sure you want to revoke {sit
 WEBSITE = "Website"
 ADD = "Add"
 TOO_MANY = "Too many authorised websites. Maximum {AUTHORISED_WEBSITES_MAX}."
-INVALID = { args = ["website"], comment = "With the website as typed.", text = "Invalid website {website}. Use a host name or IP address with optional http(s):// and :port." }
+INVALID = { args = ["website"], comment = "With the website as typed.", text = "Website {website} must be a host name or IP address with optional http(s):// and :port." }
 EXISTS = { args = ["site"], text = "{site} is already authorised." }
 
 [messages.STATUS_LED]
@@ -1822,7 +1822,7 @@ NO_RESPONSE = { args = ["previous"], text = "No response from Airfrog after rest
 NOT_CONNECTED = "Not connected to Airfrog."
 TITLE = "Firmware"
 VERSION_ROW = "Version"
-INVALID_RELEASE_LIST = { comment = "LATEST_UNKNOWN's reason when the firmware manifest isn't valid.", text = "Invalid release list." }
+INVALID_RELEASE_LIST = { comment = "LATEST_UNKNOWN's reason when the firmware manifest isn't valid.", text = "Invalid firmware manifest." }
 UPDATE_TO = { args = ["version"], text = "Update to {version}" }
 RELEASE_NOTES = "Release notes"
 HTTP_STATUS = { args = ["status"], comment = "DOWNLOAD_FAILED's reason for an HTTP error.", text = "HTTP {status}" }
@@ -1841,19 +1841,19 @@ TITLE = "Target"
 CONNECTED = "Connected"
 IDENTIFYING = "Identifying…"
 NO_FIRMWARE = { args = ["mcu"], text = "{mcu}, no firmware found" }
-NO_TARGET = "No target found"
+NO_TARGET = "Not found"
 NO_RESPONSE = "No response from target. Check J1 wiring and target power."
 RESET = "Reset target"
 RESETTING = "Resetting target…"
 RESET_FAILED = { args = ["reason"], text = "Reset failed. {reason}" }
-TIP = { comment = "The Advanced tab's card's help.", text = "The board Airfrog is connected to." }
+TIP = { comment = "The Advanced tab's card's help.", text = "The microcontroller and board Airfrog is connected to." }
 MCU = "MCU"
 MCU_NO_RESPONSE = { comment = "The MCU row when the target doesn't respond over SWD.", text = "No response" }
 FIRMWARE = "Firmware"
 BOARD = "Board"
 CHANGE = { comment = "The Board row's link to the board type setting.", text = "Change" }
 SERVICES = "Services"
-SERVICES_TIP = "Services clients can use on this target through Airfrog."
+SERVICES_TIP = "Services supported with this target."
 
 [messages.PINS]
 comment = "The Airfrog pins card."
@@ -1908,7 +1908,7 @@ CHOOSE_FILE = "Choose file"
 
 [messages.UNRECOGNISED_REPLY]
 comment = "A reply from Airfrog too short for its fields."
-text = "Unrecognised reply from Airfrog. Firmware may be newer than this page."
+text = "Invalid reply from Airfrog."
 
 [messages.ABOUT]
 comment = "The About card in the System tab."
@@ -1931,10 +1931,10 @@ AUTOMATIC_BOARD = { args = ["board"], comment = "The automatic board type with t
 CHOOSE_BOARD = "Choose a board."
 BOOT_WINDOW = "Boot window (ms)"
 BOOT_WINDOW_TIP = "Delay after a target reset before Airfrog attempts to identify the target. 0 to 10000 ms. Automatic: the longest boot window of any supported target firmware."
-INVALID_BOOT_WINDOW = "Invalid boot window. Use 0 to {BOOT_WINDOW_MAX_MS} ms."
+INVALID_BOOT_WINDOW = "Boot window must be 0 to {BOOT_WINDOW_MAX_MS} ms."
 CHANGE_CHECK = "Target check interval (ms)"
 CHANGE_CHECK_TIP = "How often Airfrog checks for a target reset or a new target. 0 to 65535 ms. 0: disabled."
-INVALID_CHANGE_CHECK = "Invalid target check interval. Use 0 to 65535 ms."
+INVALID_CHANGE_CHECK = "Target check interval must be 0 to 65535 ms."
 RECOVERY = "Airfrog recovery"
 RECOVERY_TIP = "Whether the target can reinstall Airfrog firmware and erase Airfrog settings when Airfrog boots."
 RECOVERY_NOT_HERE = { comment = "Below the recovery checkbox, which can't be ticked while recovery can't be enabled.", text = "Airfrog recovery can only be enabled over serial or the Airfrog Access Point started with the recovery button." }
@@ -1999,7 +1999,7 @@ ADD = { comment = "The button and its view's title.", text = "Install extensions
 FROM_FILE = "Install from file"
 BACK = "Back"
 SEARCH = "Search"
-FOR = "For:"
+FILTER = { comment = "The aria-label of Install extensions' target checkboxes.", text = "Filter" }
 ANY_TARGET = "Any target"
 OTHER_TARGETS = "Other targets"
 COUNT = { args = ["shown", "total"], text = "{shown} of {total} available extensions" }
@@ -2015,20 +2015,20 @@ INSTALL_FAILED = { comment = "Followed by the reason.", text = "Install failed."
 NO_SPACE = { comment = "In place of ERRORS.NO_SPACE when an install or update fails with NO_SPACE.", text = "No room for the extension. Remove an extension, then try again." }
 UPDATE_FAILED = { comment = "Followed by the reason.", text = "Update failed." }
 REMOVE_FAILED = { comment = "Followed by the reason.", text = "Remove failed." }
-READ_FAILED = { comment = "Followed by the reason.", text = "Extensions read failed." }
-LIST_NOT_LOADED = { comment = "Followed by the reason.", text = "Extension list not loaded." }
+READ_FAILED = { comment = "Followed by the reason.", text = "Failed to read extensions." }
+LIST_NOT_LOADED = { comment = "Followed by the reason.", text = "Extensions manifest not loaded." }
 INVALID_FILE = "Invalid extension file."
 CORRUPT = { comment = "A downloaded extension image that doesn't match the extension list.", text = "Download corrupt. Try again." }
 NOT_INSTALLED = { args = ["name"], comment = "EXT_CMD's OUT_OF_RANGE.", text = "Extension {name} not installed." }
 LOADING_UI = { args = ["name"], text = "Loading {name} UI…" }
 UI_FAILED = { args = ["name"], text = "{name} UI failed to load. Reload the page." }
-NOT_IN_AIRFROG_UI = { comment = "connectExtension() in a page that isn't inside the Airfrog UI.", text = "Not inside the Airfrog UI." }
-NOT_PERMITTED = { args = ["name"], comment = "A request an extension UI can't send, by its name.", text = "{name} not available to an extension UI." }
+NOT_IN_AIRFROG_UI = { comment = "connectExtension() in a page that isn't inside the Airfrog UI.", text = "Open this extension from its tab in the Airfrog UI." }
+NOT_PERMITTED = { args = ["name"], comment = "A request an extension UI can't send, by its name.", text = "Internal error ({name} not available to an extension UI)." }
 
 [messages.RELEASE_LIST]
 comment = "The firmware manifest's failures, on Airfrog's home page, in the full user interface and on airfrog.org/commissioning."
 [messages.RELEASE_LIST.entries]
-SIGNATURE = "Release list signature invalid."
+SIGNATURE = "Invalid firmware manifest signature."
 INVALID = "{UPDATE.INVALID_RELEASE_LIST}"
 
 [messages.HOME_PAGE]
@@ -2046,7 +2046,7 @@ MANIFEST_SIGNATURE = "Invalid signature."
 MANIFEST_INVALID = "Invalid manifest."
 NEWER_FIRMWARE = "Newer firmware required. Update firmware."
 DOWNLOAD_CORRUPT = "Download corrupt. Reload the page."
-INCOMPLETE = "Incomplete release."
+INCOMPLETE = "Invalid manifest."
 START_FAILED = "Start failed. Reload the page."
 BRIDGE_NOT_LOADED = { args = ["reason"], text = "Bridge window not loaded. {reason}" }
 UI_FAILED = "Airfrog UI failed to load. Reload the page."
@@ -2081,7 +2081,7 @@ NETWORK_SETTINGS_CHANGED = { args = ["host"], text = "{host}'s network settings 
 PROTOCOL_ERROR = { args = ["host", "site"], text = "{host} received an unexpected message from {site}." }
 BAD_COUNTER_OR_HMAC = { args = ["host"], text = "{host} received a message with an invalid signature or sequence number." }
 UNKNOWN_CLOSE = { args = ["host", "code"], text = "{host} closed the connection with unknown error {code}." }
-TOO_MANY_CONNECTIONS = { args = ["host"], text = "{host} has too many connections. Close another page or program connected to {host}." }
+TOO_MANY_CONNECTIONS = { args = ["host"], text = "{host} has too many connections. Close another page connected to {host}." }
 LOGIN_TIMEOUT = { args = ["host"], text = "{host} closed the connection because the login timed out." }
 TOO_MANY_WEBSITES = { args = ["host"], text = "{host} has too many authorised websites. Revoke one in {host}'s System tab." }
 ADD_FAILED = { args = ["site", "host"], text = "Failed to add {site} as an authorised website on {host}." }
@@ -2099,11 +2099,11 @@ BLOCKED = { args = ["host", "site"], text = "Connecting to {host} opens a pop-up
 comment = "picoboot-airfrog's failures."
 rust = "picoboot-airfrog"
 [messages.PICOFLASH.entries]
-SERVICE_COUNT = { args = ["count"], rust_args = ["usize"], comment = "TARGET doesn't list exactly one PICOBOOT service.", text = "Airfrog offers {count} PICOBOOT services, expected 1" }
-INVALID_REPLY = "Invalid PICOBOOT reply from Airfrog."
+SERVICE_COUNT = { args = ["count"], rust_args = ["usize"], comment = "TARGET doesn't list exactly one PICOBOOT service.", text = "Target can't be programmed through Airfrog (PICOBOOT services: {count})." }
+INVALID_REPLY = "Invalid reply from Airfrog (PICOBOOT)."
 TARGET_RESTARTED = "Target restarted. Try again."
-NOT_OPEN = "PICOBOOT service not open"
-OUT_DATA_LENGTH = { args = ["out", "transfer"], rust_args = ["usize", "usize"], text = "OUT data is {out} bytes and dTransferLength is {transfer}" }
+NOT_OPEN = "Internal error (PICOBOOT connection not open)."
+OUT_DATA_LENGTH = { args = ["out", "transfer"], rust_args = ["usize", "usize"], text = "Internal error (OUT data {out} bytes, dTransferLength {transfer})." }
 
 [messages.COMMISSIONING]
 comment = "airfrog.org/commissioning's warning and log."
@@ -2115,15 +2115,15 @@ LOG = "Log"
 comment = "airfrog.org/commissioning's Connect card."
 [messages.COMMISSIONING_CONNECT.entries]
 CONNECT = { comment = "The card's title and button.", text = "Connect" }
-WIRING = "Wire a USB serial adapter to the Airfrog J2 connector and power the target."
+WIRING = "Connect a USB serial adapter to Airfrog's J2 connector and power the target."
 WIRING_TIP = "Use a 3.3 V adapter. Wire GND to GND, TX to RX, RX to TX, DTR to DTR and RTS to RTS. The target powers Airfrog."
 CONNECTING = { comment = "Also on the Firmware card.", text = "Connecting to Airfrog…" }
 CONNECTED = { comment = "The card's pill.", text = "Connected" }
-UNSUPPORTED_MCU = { args = ["mcu"], text = "Unsupported MCU {mcu}. Expected ESP32-C3 or ESP32-S3." }
-UNSUPPORTED_FLASH = { args = ["size"], text = "Unsupported flash size {size}. Expected 4 MB." }
+UNSUPPORTED_MCU = { args = ["mcu"], text = "Airfrog model not recognised (MCU: {mcu})." }
+UNSUPPORTED_FLASH = { args = ["size"], text = "Airfrog model not recognised (flash: {size})." }
 FLASH_UNKNOWN = "Flash size unknown."
-CHECK_WIRING = "Check adapter wiring to J2, then select Connect."
-CONNECTION_FAILED = { args = ["reason"], comment = "With esptool-js's error.", text = "Connection to Airfrog failed. {reason}" }
+CHECK_WIRING = "Check serial adapter wiring to J2, then select Connect."
+CONNECTION_FAILED = { args = ["reason"], comment = "With esptool-js's error.", text = "Connection to Airfrog failed (esptool: {reason})." }
 HOLD_BOOT = "Hold BOOT low while pulling EN low and releasing it, then select Connect."
 NO_PSRAM = { comment = "The PSRAM row of an ESP32-S3 without PSRAM.", text = "None" }
 
@@ -2135,13 +2135,13 @@ INSTALL_FIRMWARE = "Install firmware"
 INSTALL_TIP = "Installs the selected release and erases settings."
 RETAIN = "Retain existing"
 RETAIN_TIP = "Leaves the Airfrog's firmware and settings unchanged."
-CONFIRM_INSTALL = { args = ["version"], text = "Install firmware {version}? The Airfrog settings are erased." }
+CONFIRM_INSTALL = { args = ["version"], text = "Install firmware {version}? The Airfrog settings will be erased." }
 INSTALL = { comment = "CONFIRM_INSTALL's button.", text = "Install" }
-RELEASE_KEYS_NOT_SET = "Release keys not set."
-RELEASE_LIST = { comment = "A download's name.", text = "Release list" }
+RELEASE_KEYS_NOT_SET = "Internal error (release keys not set)."
+RELEASE_LIST = { comment = "A download's name.", text = "Firmware manifest" }
 FIRMWARE = { comment = "A download's name.", text = "Firmware" }
 RELEASE_VERSION = { args = ["version"], comment = "A download's name.", text = "Release v{version}" }
-DOWNLOAD_FAILED = { args = ["download"], text = "{download} download failed. Check internet access." }
+DOWNLOAD_FAILED = { args = ["download"], text = "{download} download failed. Check this browser's internet access." }
 DOWNLOAD_HTTP = { args = ["download", "status"], text = "{download} download failed (HTTP {status})." }
 DOWNLOAD_TIMED_OUT = { args = ["download"], text = "{download} download failed (timed out)." }
 DOWNLOAD_CORRUPT = { args = ["download"], text = "{download} download corrupt." }
@@ -2154,7 +2154,7 @@ BOARD_CHANGED = { comment = "Install firmware or Retain existing connected again
 FIRMWARE_NOT_FOUND = { comment = "Retain existing. The board's flash is blank or the firmware can't be read.", text = "Airfrog firmware not found." }
 ERASING = "Erasing Airfrog flash…"
 INSTALLING = { args = ["version"], text = "Installing firmware {version}…" }
-WRITE_FAILED = { args = ["reason"], comment = "With esptool-js's error.", text = "Firmware write failed. {reason}" }
+WRITE_FAILED = { args = ["reason"], comment = "With esptool-js's error.", text = "Firmware write failed (esptool: {reason})." }
 CONNECT_TO_RESTART = "Select Connect to start again."
 STARTING = "Starting Airfrog…"
 NOT_RELEASED = { args = ["version"], text = "Firmware {version} not a published release." }
@@ -2164,8 +2164,8 @@ READING_SETTINGS = "Reading Airfrog settings…"
 SELECT_AGAIN = { args = ["button"], comment = "button is INSTALL_FIRMWARE or RETAIN, whichever failed.", text = "Select {button} again." }
 NO_SERIAL_RESPONSE = "No response from Airfrog over serial."
 CHECK_SERIAL_WIRING = { args = ["button"], comment = "After a serial timeout. button is INSTALL_FIRMWARE or RETAIN, whichever failed.", text = "Check serial adapter wiring, then select {button} again." }
-SERIAL_FAILED = { args = ["reason"], text = "Serial port failed. {reason}" }
-CHECK_ADAPTER = "Check the adapter is plugged in, then select Connect."
+SERIAL_FAILED = { args = ["reason"], text = "Serial port failed (browser: {reason})." }
+CHECK_ADAPTER = "Check the serial adapter is connected, then select Connect."
 
 [messages.COMMISSIONING_DONE]
 comment = "airfrog.org/commissioning's Done card."
@@ -2174,7 +2174,7 @@ TITLE = "Done"
 HOME_PAGE = "Airfrog home page"
 JOINED = { args = ["ssid"], text = "Joined {ssid}" }
 COMMISSIONED = "Airfrog commissioned."
-DISCONNECT_ADAPTER = "Disconnect the adapter from J2."
+DISCONNECT_ADAPTER = "Disconnect the serial adapter from J2."
 
 [messages.WEB]
 comment = "airfrog.org/web."
@@ -2390,8 +2390,8 @@ AIRFROG_PASSWORD_FIRST = { args = ["cli"], rust_args = ["&str"], comment = "SET_
 [cli_output.AP_MODE]
 STATE = { args = ["state"], rust_args = ["&str"], text = "{NETWORK.AP_MODE}: {state}" }
 CONNECTED_DEVICES = "Connected devices"
-STOPPED = "AP mode stopped."
-NOT_JOINED = "AP mode remains active until Airfrog joins a network."
+STOPPED = "Airfrog Access Point disabled."
+NOT_JOINED = "The Airfrog Access Point remains enabled until Airfrog joins a network."
 PASSWORD_PROMPT = "Airfrog Access Point password: "
 CONFIRM_PROMPT = "Confirm Airfrog Access Point password: "
 PASSWORD_REQUIRED = "Airfrog Access Point password required.\n  Use --password to provide the password."
@@ -2478,7 +2478,7 @@ NOT_READABLE_AT = "{MEMORY.NOT_READABLE_AT}"
 NOT_READABLE = "{MEMORY.NOT_READABLE}"
 NOT_WRITABLE_AT = "{MEMORY.NOT_WRITABLE_AT}"
 NOT_WRITABLE = "{MEMORY.NOT_WRITABLE}"
-INVALID_HEX = "Data not an even number of hex digits."
+INVALID_HEX = "Data must be an even number of hex digits."
 NO_DATA = "Nothing to write."
 WROTE = { args = ["bytes", "address"], rust_args = ["usize", "&str"], cases = [
     { is = 1, text = "Wrote 1 byte at {address}." },
@@ -2519,7 +2519,7 @@ RECOVERY_NOT_PERMITTED = "{TARGET_SETTINGS.RECOVERY_NOT_HERE}"
 PROGRAMMING = { comment = "Also pico program.", text = "Programming device - DO NOT DISCONNECT" }
 CONNECTING = "Connecting to Airfrog..."
 SUCCEEDED = "Commissioning succeeded"
-USE_AP_MODE = "  Use AP mode to set up Airfrog."
+USE_AP_MODE = "  Use the Airfrog Access Point to set up Airfrog."
 FAILED_NO_RESPONSE = "Commissioning failed: no response from Airfrog"
 LOG = { comment = "Before the end of the log.", text = "Airfrog log:" }
 NO_RESPONSE = "{ERRORS.TIMEOUT}"
@@ -2531,7 +2531,7 @@ NO_PSRAM = { args = ["model", "mcu"], rust_args = ["&str", "&str"], text = "MCU 
 FLASH_UNKNOWN = "{COMMISSIONING_CONNECT.FLASH_UNKNOWN}"
 UNSUPPORTED_FLASH = { args = ["size"], rust_args = ["&str"], text = "Flash size not supported: {size}" }
 VERIFY_FAILED = { args = ["offset"], rust_args = ["&str"], text = "Flash verification failed at offset {offset}" }
-INVALID_FILES = "{UPDATE.INVALID_RELEASE_LIST}"
+INVALID_FILES = "Internal error (invalid firmware layout)."
 ERASING = { args = ["from", "to"], rust_args = ["&str", "&str"], comment = "With --verbose.", text = "Erasing {from} to {to}" }
 WRITING = { args = ["name", "offset"], rust_args = ["&str", "&str"], comment = "With --verbose.", text = "Writing {name} at {offset}" }
 NEXT_DEVICE = "Press any key to commission next device, q to exit..."
@@ -2602,7 +2602,7 @@ BACKING_UP = { args = ["dir"], rust_args = ["&str"], text = "Backing up One ROM 
 READY_REINSTALL = "Ready to reinstall - power cycle One ROM to start"
 READY_ERASE = "Ready to erase settings - power cycle One ROM to start"
 REINSTALLED = "Reinstall succeeded"
-ERASED = "Erase succeeded\n  Use AP mode to set up Airfrog again."
+ERASED = "Erase succeeded\n  Use the Airfrog Access Point to set up Airfrog."
 REINSTALL_FAILED = { args = ["reason"], rust_args = ["&str"], text = "Reinstall failed: {reason}" }
 ERASE_FAILED = { args = ["reason"], rust_args = ["&str"], text = "Erase failed: {reason}" }
 WRONG_MODEL = { comment = "The reasons for each error code.", text = "Airfrog model mismatch" }
@@ -2613,7 +2613,7 @@ ONEROM_UNREADABLE = "One ROM flash not readable"
 WRITE_FAILED = "Airfrog flash write failed"
 ERASE_FAILED_REASON = "Airfrog flash erase failed"
 HEADER_INVALID = "request header not valid"
-NOT_ACKNOWLEDGED = "no response from Airfrog. Its recovery setting may be off, or an earlier erase may have run and turned it off"
+NOT_ACKNOWLEDGED = "no response from Airfrog. Check Airfrog recovery is enabled"
 NOT_READ = "Airfrog didn't read the request"
 STOPPED = "Airfrog stopped before writing a result"
 UNKNOWN_CODE = { args = ["code"], rust_args = ["u32"], text = "unknown error code {code}" }
@@ -2649,4 +2649,4 @@ CURRENT_SET = "Current colours set."
 BOOT_SAVED = "Boot colours stored."
 LOCATING = "Locate pattern started."
 TOO_MANY = { args = ["max"], rust_args = ["u16"], text = "Colours not set: Airfrog supports at most {max} LEDs." }
-NO_SPACE = "Colours not set: Airfrog's settings storage is full."
+NO_SPACE = "Colours not set: Airfrog settings storage full."

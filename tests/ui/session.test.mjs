@@ -8,14 +8,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { serve, statuses, until } from './helpers.mjs';
-import { AP_BUTTON, STATION } from './fake-airfrog.mjs';
+import { AP_BUTTON, FakeWebSocket, STATION } from './fake-airfrog.mjs';
 import { Session } from '../../js/setup/session.js';
+import { AwpSocket } from '../../js/awp.js';
 import { Command, EMPTY } from '../../js/setup/protocol.js';
 import { CONNECTION, ERRORS } from '../../js/messages.js';
 import { pbkdf2HmacSha256 } from '../../js/sha256.js';
 
 const last = (seen) => seen.at(-1);
 const connected = (seen) => () => last(seen)?.state === 'connected';
+
+test("a WebSocket without Airfrog's subprotocol: the host in the message", async () => {
+    const { host } = serve();
+    globalThis.WebSocket = class extends FakeWebSocket {
+        constructor(url) {
+            super(url, 'other');
+        }
+    };
+    try {
+        await assert.rejects(AwpSocket.open(host, null), { message: `${host} isn't an Airfrog. Check the address.` });
+    } finally {
+        globalThis.WebSocket = FakeWebSocket;
+    }
+});
 
 test('connects without a password', async () => {
     const { host } = serve();

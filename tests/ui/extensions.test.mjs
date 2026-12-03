@@ -391,7 +391,7 @@ test('connectExtension() through the bridge', async () => {
     assert.ok(hw.length > 20, 'a get command is forwarded');
     let e = await airfrog.airfrogCmd(Command.SET_HOSTNAME, new Uint8Array(2), 1000).catch(x => x);
     assert.equal(e.code, 'NOT_PERMITTED');
-    assert.equal(e.message, 'AIRFROG_CMD SET_HOSTNAME not available to an extension UI.');
+    assert.equal(e.message, 'Internal error (AIRFROG_CMD SET_HOSTNAME not available to an extension UI).');
     e = await airfrog.setExtensions([]).catch(x => x);
     assert.equal(e.code, 'NOT_PERMITTED');
     assert.ok(!fake.received.some(r => r.type === AIRFROG_CMD && r.payload[0] !== Command.GET_HW_INFO),
@@ -604,6 +604,6 @@ test('connectExtension() outside the Airfrog UI', async () => {
     const { Airfrog } = await import('../../js/airfrog.js');
     const e = await Airfrog.connectExtension().catch(x => x);
     assert.equal(e.code, 'CONNECT');
-    assert.equal(e.message, 'Not inside the Airfrog UI.');
+    assert.equal(e.message, 'Open this extension from its tab in the Airfrog UI.');
     delete globalThis.window;
 });

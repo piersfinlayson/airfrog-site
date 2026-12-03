@@ -47,8 +47,8 @@ Airfrog's code uses. `ci/urls.py` reads it at build time:
 - `ci/urls.py url NAME` and `path NAME` print an entry's address, and the
   release scripts import the same functions.
 - `ci/urls.py check DIR` fails when a file outside the table contains a full
-  airfrog.org or images.airfrog.org address. Tests, `.md` files and the
-  table's own files aren't checked. `tests/js/run.sh` checks this site and
+  airfrog.org or images.airfrog.org address. Tests, `.md` files, `//!` lines
+  in `.rs` files and the table's own files aren't checked. `tests/js/run.sh` checks this site and
   airfrog-v2's `ci/test.sh` checks airfrog-v2.
 
 ## Schema
@@ -256,9 +256,11 @@ node tests/js/chrome/models.test.mjs
 The Airfrog internal JS setup module over serial is tested by
 `tests/js/chrome/setup-serial.test.mjs`.
 
-`tests/js/run.sh` fails when airfrog-v2's `apps/airfrog/main/vendor/setup.js`
-or `base.css` differs from `ci/build-setup.sh`'s build. Run airfrog-v2's
-`ci/vendor-setup.sh` and commit airfrog-v2 first.
+airfrog-v2's `ci/test.sh` fails when airfrog-v2's
+`apps/airfrog/main/vendor/setup.js` or `base.css` differs from
+`ci/build-setup.sh`'s build. After changing `js/setup` or the modules it
+imports, run airfrog-v2's `ci/vendor-setup.sh` and commit airfrog-v2 after
+airfrog-site.
 
 `tests/js/chrome/interfaces.test.mjs` tests what each interface allows in the
 Airfrog setup and the Airfrog full user interface, in headless Chrome against

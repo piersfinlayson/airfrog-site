@@ -11,7 +11,7 @@ import { readSignedFile } from '../signed.js';
 import { hex, view } from './bytes.js';
 import { download } from './download.js';
 import { Command, EMPTY, encodeOtaBegin, encodeOtaWrite, parseFwInfo } from './protocol.js';
-import { MODELS, versionText } from './format.js';
+import { MODELS, detail, versionText } from './format.js';
 import { checkFirmwareManifest, latestRelease } from './releases.js';
 import { UPDATE } from '../messages.js';
 import { CLOSE_GOING_AWAY, IMAGE_MODEL_OFFSET, PROJECT } from '../schema.js';
@@ -156,7 +156,7 @@ export async function downloadFirmware(offer, options = {}) {
         if (e.timedOut) {
             throw failed(UPDATE.TIMED_OUT);
         }
-        throw failed(e.status === null ? e.message : UPDATE.HTTP_STATUS(e.status));
+        throw failed(e.status === null ? detail(e) : UPDATE.HTTP_STATUS(e.status));
     }
     const file = data.length === offer.size && hex(sha256(data)) === offer.sha256
         ? readSignedFile(data, 'firmware') : null;

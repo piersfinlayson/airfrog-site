@@ -55,7 +55,7 @@ try {
     check(await page.eval(`document.querySelector('#ap-notice a') === window.m1Link`),
         'the notice is kept, not replaced, while its text is unchanged');
     await page.eval(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Stop AP mode').click(); true`);
-    await page.until(`/AP mode stopped/.test(${text})`, 10000);
+    await page.until(`/Airfrog Access Point disabled\\. Open /.test(${text})`, 10000);
     check(await page.eval('window.fake.received.some(m => m.type === 0x10 && m.payload[0] === 0x13)'),
         'Stop AP mode sends WIFI_AP_STOP');
     check(await page.eval(`[...document.querySelectorAll('.card:not(#ap-notice) a')].some(a => a.href === 'http://192.168.1.50/')`),

@@ -369,11 +369,11 @@ export class AwpSocket {
                 reject(new AirfrogError('CONNECT', `invalid host ${host}`, CONNECTION.INVALID_ADDRESS(host)));
                 return;
             }
-            new AwpSocket(ws, password, resolve, reject, { checkHello, login, onKeyNeeded });
+            new AwpSocket(ws, password, resolve, reject, { host, checkHello, login, onKeyNeeded });
         });
     }
 
-    constructor(ws, password, resolve, reject, { checkHello = null, login = true, onKeyNeeded = null } = {}) {
+    constructor(ws, password, resolve, reject, { host, checkHello = null, login = true, onKeyNeeded = null } = {}) {
         this.ws = ws;
         this.checkHello = checkHello;
         this.login = login;
@@ -402,7 +402,7 @@ export class AwpSocket {
             this.wsOpen = true;
             if (ws.protocol !== SUBPROTOCOL) {
                 this.fail(new AirfrogError('CONNECT', `subprotocol ${SUBPROTOCOL} not selected`,
-                    CONNECTION.NOT_AIRFROG));
+                    CONNECTION.NOT_AIRFROG(host)));
             }
         };
         ws.onmessage = (event) => this.receive(event.data);

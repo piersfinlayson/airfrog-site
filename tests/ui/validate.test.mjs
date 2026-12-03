@@ -97,7 +97,7 @@ test('a website for the authorised websites', () => {
         'user@onerom.org', `${'a'.repeat(64)}.org`, 'http://256.1.1.1']) {
         const e = checkWebsite(bad);
         assert.equal(e.fields, null, bad);
-        assert.deepEqual(e.errors, [{ field: 'website', message: `Invalid website ${bad}. Use a host name or IP `
+        assert.deepEqual(e.errors, [{ field: 'website', message: `Website ${bad} must be a host name or IP `
             + 'address with optional http(s):// and :port.' }]);
     }
 });

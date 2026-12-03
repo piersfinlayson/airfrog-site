@@ -132,7 +132,7 @@ test('rejects a firmware manifest that is unsigned, signed by another key or inv
   }
   const { fn } = fakeFetch();
   await assert.rejects(loadReleases(AIRFROG_URL, [KEY], { fetch: fn }), /HTTP 404/);
-  await assert.rejects(loadReleases(AIRFROG_URL, [], { fetch: fn }), /Release keys not set/);
+  await assert.rejects(loadReleases(AIRFROG_URL, [], { fetch: fn }), /Internal error \(release keys not set\)\./);
 });
 
 test('the Airfrog manifest signed with either release key, and the firmware manifest with its own key or none', async () => {
@@ -184,7 +184,7 @@ test('a download that receives nothing in time', async (t) => {
   ];
   for (const fn of answers) {
     for (const [load, message] of [
-      [() => loadReleases(AIRFROG_URL, [KEY], { fetch: fn }), 'Release list download failed (timed out).'],
+      [() => loadReleases(AIRFROG_URL, [KEY], { fetch: fn }), 'Firmware manifest download failed (timed out).'],
       [() => loadFirmware(release, FLASH, { fetch: fn }), 'Firmware download failed (timed out).'],
       [() => loadSetup(release, { fetch: fn }), 'Release v0.2.0 download failed (timed out).'],
     ]) {

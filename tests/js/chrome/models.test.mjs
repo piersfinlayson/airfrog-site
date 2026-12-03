@@ -280,8 +280,10 @@ try {
     await page.eval(`document.getElementById('install').click()`);
     await page.until(`[...document.querySelectorAll('button')].some((b) => b.textContent === 'Install')`);
     await page.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Install').click()`);
-    await page.until(`document.getElementById('firmware-msg').textContent.startsWith('Firmware write failed.')`, 15000);
+    await page.until(`document.getElementById('firmware-msg').textContent.startsWith('Firmware write failed')`, 15000);
     const s = await state(page);
+    check(s.message === 'Firmware write failed (esptool: Write failed). Select Connect to start again.',
+      `a failed write: esptool's error in brackets (${s.message})`);
     check(s.modelDisabled && !s.install && !s.retain, `after a failed write Model, Install and Retain existing are disabled (${JSON.stringify(s)})`);
   }
 
@@ -291,7 +293,7 @@ try {
     const page = await connected(boardOf('ESP32-C3', C3, 1));
     manifestDown = false;
     const s = await state(page);
-    check(/^Release list download failed/.test(s.message) && !s.install && !s.retain,
+    check(/^Firmware manifest download failed/.test(s.message) && !s.install && !s.retain,
       `the manifest's failure stays after Connect, and Install firmware and Retain existing are disabled (${JSON.stringify(s)})`);
   }
 

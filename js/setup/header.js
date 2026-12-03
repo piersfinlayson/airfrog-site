@@ -5,7 +5,7 @@
 // The dark bar at the top of Airfrog's home page.
 
 import { h, setPill } from './dom.js';
-import { ipv4, targetState, modelName, versionText } from './format.js';
+import { ipv4, targetState, knownModelName, versionText } from './format.js';
 import { StaState } from './protocol.js';
 import { AIRFROG, PAGE } from '../messages.js';
 
@@ -35,7 +35,8 @@ export class Header {
             this.host.textContent = `${s.hostname}.local`;
         }
         const ip = s.sta?.state === StaState.CONNECTED ? ipv4(s.sta.ipv4) : s.ap?.on ? ipv4(s.ap.ipv4) : null;
-        const model = s.hw ? PAGE.MODEL(modelName(s.hw.model)) : null;
+        const name = s.hw ? knownModelName(s.hw.model) : null;
+        const model = name ? PAGE.MODEL(name) : null;
         // Each part wraps as a whole on a phone.
         const parts = [ip, model, s.fw ? PAGE.FIRMWARE(versionText(s.fw.version, s.fw.commit)) : null].filter(v => v);
         this.sub.replaceChildren(...parts.flatMap((p, i) => [i ? ' · ' : '', h('span', { class: 'part' }, p)]));

@@ -504,7 +504,7 @@ const notConnected = ['msg bad: onerom.org couldn\'t connect to airfrog.test.'];
 for (const [what, airfrog, reason] of [
     ['Airfrog not found', 'none', 'airfrog.test stopped responding.'],
     ['too many connections', 4004,
-        'airfrog.test has too many connections. Close another page or program connected to airfrog.test.'],
+        'airfrog.test has too many connections. Close another page connected to airfrog.test.'],
     ['the login timed out', 4005, 'airfrog.test closed the connection because the login timed out.'],
     ['an invalid message from Airfrog', 'short', 'Received an unexpected message from airfrog.test.'],
 ]) {

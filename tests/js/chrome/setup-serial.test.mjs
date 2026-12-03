@@ -146,7 +146,7 @@ try {
     check(await page.eval(msgOf(WEBSITES)) === 'onerom.org is already authorised.', 'already authorised');
     await page.eval(typeWebsite('onerom.org/web'));
     await page.eval(click(WEBSITES, 'Add'));
-    check(await page.eval(msgOf(WEBSITES)) === 'Invalid website onerom.org/web. Use a host name or IP address with '
+    check(await page.eval(msgOf(WEBSITES)) === 'Website onerom.org/web must be a host name or IP address with '
         + 'optional http(s):// and :port.', 'an invalid website');
     await page.eval("window.fake.websites = ['https://a.org', 'https://b.org', 'https://c.org', 'https://d.org', "
         + "'https://e.org', 'https://f.org', 'https://g.org', 'https://h.org']");

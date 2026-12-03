@@ -267,16 +267,16 @@ try {
     `a name with a space: Airfrog Mini v2 in the header, Mini v2 in About, airfrog-mini-v2.bin in the tooltip (${
         JSON.stringify(spaced)})`);
     const other = await model(9, UNRELEASED);
-    check(other.header.includes(`Airfrog Model ${UNRELEASED}`) && !other.render
+    check(/^[\d.]+ · firmware v[^·]+$/.test(other.header) && !other.render
         && other.about === `Model ${UNRELEASED}` && other.tip === null,
-    `a model not released: Airfrog Model ${UNRELEASED} in the header, no board render, Model ${UNRELEASED} in `
+    `a model not released: no model in the header, no board render, Model ${UNRELEASED} in `
         + `About and no file tooltip (${JSON.stringify(other)})`);
 
     const fwInvalid = await cdp.open(`${PAGE}?fwinvalid#system`);
     await fwInvalid.until(ready, 15000);
-    check(await fwInvalid.eval(`/Latest release unknown\\. Invalid release list\\./.test(${text})`)
+    check(await fwInvalid.eval(`/Latest release unknown\\. Invalid firmware manifest\\./.test(${text})`)
         && !await fwInvalid.eval(`document.getElementById('firmware-offer').offsetParent`),
-    'a signed firmware manifest that breaks its rules: Invalid release list. under Version');
+    'a signed firmware manifest that breaks its rules: Invalid firmware manifest. under Version');
     // A chosen file is checked from its own signature, without the firmware manifest.
     await fwInvalid.eval(choose('airfrog', Model.MINI, { signed: true }), true);
     await fwInvalid.until(`document.querySelector('.file-check .tick, .file-check .cross') !== null`, 5000);
@@ -345,10 +345,10 @@ try {
 
     const fwError = await cdp.open(`${PAGE}?fwerror#system`);
     await fwError.until(ready, 15000);
-    check(await fwError.eval(`/Latest release unknown\\. Release list signature invalid\\./.test(${text})`),
+    check(await fwError.eval(`/Latest release unknown\\. Invalid firmware manifest signature\\./.test(${text})`),
         "the firmware manifest's failure under Version");
 
-    const reason = 'Download failed. Check internet access.';
+    const reason = "Check this browser's internet access.";
     const fallback = await cdp.open(`${PAGE}?fallback=${encodeURIComponent(reason)}`);
     await fallback.until(ready, 15000);
     check(await fallback.eval(tabs) === 'Network,System,Advanced', "Airfrog's setup: Network, System, Advanced");

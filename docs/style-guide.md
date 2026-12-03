@@ -32,14 +32,13 @@ to it and never writes its own copy.
 - Every text a page displays: `schema.toml`, which generates
   `js/messages.js` and the Airfrog home page's texts.
 - AWP's values and layouts: `schema.toml`, which generates `js/schema.js`.
-- Colours: the variables in `js/setup/style.js`, which have the values of
-  the same variables in `site.css`. `tests/js/palette.test.mjs` fails when one differs.
+- Colours: the variables in `js/setup/style.js`.
 - Styles: `js/setup/style.js`, `ci/tool-css-source.mjs`, `ui/src/style.js` and
   `site.css`.
 - airfrog.org and images.airfrog.org addresses: `urls.toml`.
 - Board names: the firmware, through GET_BOARDS.
 
-A text or value that has no place in this list is agreed with the owner
+A text or value that doesn't have a place in this list is agreed with the owner
 before it is written.
 
 ## Colour
@@ -47,9 +46,7 @@ before it is written.
 Colours are defined once as variables in `js/setup/style.js`. A second set is
 used when the system is in dark mode. `site.css` is the source of every
 variable it also defines, so the accent, greys and link colours are airfrog.org's.
-`tests/js/palette.test.mjs` compares them in light and dark mode. The
-commissioning tool's `tool.css` takes the variables from `js/setup/style.js`, so
-it has no copy.
+`tests/js/palette.test.mjs` compares them in light and dark mode.
 
 | Variable | Used for |
 |---|---|
@@ -104,13 +101,13 @@ not "Save and Connect".
 
 A warning card is an amber card for a lasting state of the page or of
 Airfrog, for example "Full Airfrog UI not loaded. REASON", "No password
-set. Set password" and AP mode staying on after Airfrog joins a network.
+set. Set password" and the Airfrog Access Point staying on after Airfrog joins
+a network.
 - It is never a bar above the tabs. Its place is in Main (see Page layout).
 - It is displayed only while the state lasts.
 - It can contain a link or button for its action, for example Set password
   or Stop AP mode.
-- The failure of an operation is a message, not a warning card. The Airfrog
-  full user interface not loading is a lasting state, so a warning card.
+- The failure of an operation is a message, not a warning card.
 
 ## Buttons
 
@@ -118,7 +115,7 @@ set. Set password" and AP mode staying on after Airfrog joins a network.
 
 - A button is blue: a filled `--accent` background with `--accent-fg`
   text, 8 px corners and semibold. It is the shape of `.btn.primary` on
-  airfrog.org at the Airfrog's sizes. Choose file, Scan and Refresh are included.
+  airfrog.org at the Airfrog's sizes. Choose file and Scan are included.
 - Cancel is the exception: an outline with the `--bg` background, a
   `--line` border and `--fg` text, so it is told apart from the action it
   cancels.
@@ -208,8 +205,8 @@ Leaving the page closes the connection.
   Leaving it unchanged keeps the stored password. An empty field means an open
   network.
 - A password field is marked for password managers: `current-password` to log
-  in, `new-password` to set the Airfrog password. The WiFi password field is
-  marked `off`.
+  in, `new-password` to set the Airfrog password or the Airfrog Access Point
+  password. The WiFi password field is marked `off`.
 
 ### File chooser
 
@@ -303,7 +300,7 @@ A message is displayed next to what it concerns:
 - below the buttons of a form, for the operation of that form
 - below a field, for a button beside the field, for example Scan
 - above the cards of the tabs, for a failure that affects every tab, for
-  example "Settings read failed."
+  example "Failed to read settings."
 - in the connection state card, for the connection to Airfrog
 - in a warning card (see Warning cards)
 
@@ -349,17 +346,16 @@ cleared are the page's. The stylesheet's `pre.log` implements it.
 ## Text on pages
 
 - Pages use these terms for these things: Airfrog home page, Airfrog UI (the
-  full user interface), Airfrog internal JS setup module, Airfrog AP mode, airfrog.org,
-  airfrog.org/commissioning, bridge window, firmware, Airfrog manifest, UI
-  manifest, firmware manifest. "Airfrog" can be dropped where clear: "AP
-  mode".
+  full user interface), Airfrog internal JS setup module, Airfrog AP mode,
+  Airfrog Access Point, airfrog.org, airfrog.org/commissioning, bridge window,
+  firmware, Airfrog manifest, UI manifest, firmware manifest. "Airfrog" can be
+  dropped where clear: "AP mode".
 - Never built-in page, setup page, host page, app, web app, loader, control
   page, online UI, cloud UI, UI bundle or downloaded code.
 - Software doesn't own things. Use Airfrog as a modifier, "the Airfrog
   password", or drop it where clear. The owner's exceptions: "Are you sure
-  you want to remove Airfrog's password?", "This page uses Airfrog's AP
-  mode, which will be disabled in 2 minutes.", "Resets the target using
-  Airfrog's GPIOs." and "Controls Airfrog's GPIOs."
+  you want to remove Airfrog's password?", "Resets the target using Airfrog's
+  GPIOs." and "Controls Airfrog's GPIOs."
 - Text doesn't use exclamation marks, "please", "click" or "tap". A button
   is referred to by its label, with "select": "Select Save and connect."
 - A version is "v0.2.0 (1a2b3c4d)", or "v0.2.0" when the commit is unknown.
@@ -401,15 +397,17 @@ The Airfrog home page has tabs below the header: each extension UI tab,
 Target, Network, System, Advanced and Extensions. Extension UI tabs, Target
 and Extensions are in the Airfrog full user interface only. An extension UI
 tab is titled with the display name in the extension metadata, and the tabs
-are in the order of the list in the Extensions tab. The Target tab is titled "Target". The tab bar
-wraps onto more lines when the tabs don't fit. The selected tab has `--fg` text
+are in the order of the list in the Extensions tab. The tab bar wraps onto
+more lines when the tabs don't fit. The selected tab has `--fg` text
 and a blue underline. Other tabs are grey. Other pages don't have tabs.
 
 ### Main
 
 On the Airfrog home page, in this order:
+- the Airfrog Access Point card
 - warning cards
 - the connection state card, or the Log in card
+- the first setup card
 - the message line for a failure that affects every tab
 - the cards of the selected tab
 
@@ -445,12 +443,11 @@ page that has one.
 
 ## airfrog.org pages
 
-These rules cover airfrog.org's pages, which use `site.css`. The commissioning
-tool on airfrog.org/commissioning follows the rules above.
-- Every page is 1080 px wide.
+These rules cover airfrog.org's pages, which use `site.css`.
+- Every page is at most 1080 px wide.
 - The header is the Airfrog wordmark and the links Getting started and Airfrog
   Web. It is `header.html`, which `js/site/header.js` loads.
-- Buttons and links are #0B76A0.
+- Buttons are #0B76A0. Links are #0B76A0, or #4FB3DC in dark mode.
 - A heading is a noun, not a sentence. Every `h2` and `h3` has an `id`.
 - A table is full width with a blue header row. An empty cell is a dash.
 

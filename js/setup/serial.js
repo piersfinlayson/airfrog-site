@@ -10,6 +10,7 @@
 
 import { AirfrogError as AwpError, errorFromPayload } from '../awp.js';
 import { concat } from './bytes.js';
+import { detail } from './format.js';
 import { Command, parseHello } from './protocol.js';
 import {
     AIRFROG_CMD, ERROR, HEADER_RESPONSE, HELLO, SERIAL_LINE_MAX as MAX_LINE, SERIAL_PREFIX as PREFIX, decodeHeader,
@@ -140,7 +141,7 @@ export class SerialClient {
                 decoder.push(value);
             }
         } catch (e) {
-            reason = SERIAL_SETUP.FAILED(e.message);
+            reason = SERIAL_SETUP.FAILED(detail(e));
         }
         this.#closed = new ClosedError(reason);
         this.#waiting?.reject(this.#closed);
