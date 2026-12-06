@@ -67,7 +67,7 @@ try {
     await page.eval(click('Hostname', 'Save'));
     await page.until(`/Hostname changed/.test(${msgOf('Hostname')})`);
     check(await page.eval('window.fake.hostname') === 'workshop', 'saves the hostname over serial');
-    await page.until(`window.setup.state.hostname === 'workshop'`, 5000);
+    await page.until(`window.setup.state.hostname?.configuredHostname === 'workshop'`, 5000);
     check(true, 'then reads the hostname back');
 
     const saveAndConnect = `[...document.querySelectorAll('button')].find(b => b.textContent === 'Save and connect')`;

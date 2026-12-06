@@ -49,7 +49,7 @@ export const IMAGE_MODEL_OFFSET = 288;
 export const SSID_MAX = 32;
 export const WIFI_PASSWORD_MIN = 8;
 export const WIFI_PASSWORD_MAX = 63;
-export const HOSTNAME_MAX = 63;
+export const HOSTNAME_MAX = 32;
 export const HOST_ALIASES_MAX = 4;
 export const HOST_ALIAS_MAX = 253;
 /** A label of a host alias. */
@@ -270,6 +270,7 @@ export const Command = Object.freeze({
     LOCATE: 0x27,
     GET_RGB: 0x28,
     SET_RGB: 0x29,
+    LOOKUP_HOSTNAME: 0x2A,
 });
 
 /** HELLO's interface: how the client is connected to Airfrog. */
@@ -620,6 +621,10 @@ export const SET_WIFI_STA_HEAD = 20;
 export const SET_PASSWORD_KEY_OFFSET = 0;
 export const SET_PASSWORD_SALT_OFFSET = 32;
 export const SET_PASSWORD_LEN = 48;
+
+// LOOKUP_HOSTNAME's response.
+export const LOOKUP_HOSTNAME_IPV4_OFFSET = 0;
+export const LOOKUP_HOSTNAME_LEN = 4;
 
 // GET_HOST_ALIASES's response and SET_HOST_ALIASES.
 export const HOST_ALIASES_COUNT_OFFSET = 0;
@@ -1740,15 +1745,17 @@ export function encodeSetPassword(f) {
 function readHostname(r) {
     const f = {};
     f.hostname = r.text();
+    f.configuredHostname = r.text();
     return f;
 }
 
 function writeHostname(w, f) {
     w.text(f.hostname);
+    w.text(f.configuredHostname);
 }
 
 /**
- * Decodes GET_HOSTNAME's response and SET_HOSTNAME.
+ * Decodes GET_HOSTNAME's response.
  * @param {Uint8Array} p
  * @returns {object|null} the fields, null when p is too short for them.
  *          Bytes after them are ignored
@@ -1760,13 +1767,79 @@ export function decodeHostname(p) {
 }
 
 /**
- * Encodes GET_HOSTNAME's response and SET_HOSTNAME.
+ * Encodes GET_HOSTNAME's response.
  * @param {object} f - the fields. A missing field is 0 or empty
  * @returns {Uint8Array}
  */
 export function encodeHostname(f) {
     const w = new FieldWriter();
     writeHostname(w, f);
+    return w.bytes();
+}
+
+function readSetHostname(r) {
+    const f = {};
+    f.hostname = r.text();
+    return f;
+}
+
+function writeSetHostname(w, f) {
+    w.text(f.hostname);
+}
+
+/**
+ * Decodes SET_HOSTNAME and LOOKUP_HOSTNAME.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeSetHostname(p) {
+    const r = new FieldReader(p);
+    const f = readSetHostname(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes SET_HOSTNAME and LOOKUP_HOSTNAME.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeSetHostname(f) {
+    const w = new FieldWriter();
+    writeSetHostname(w, f);
+    return w.bytes();
+}
+
+function readLookupHostname(r) {
+    const f = {};
+    f.ipv4 = r.bytesOf(4);
+    return f;
+}
+
+function writeLookupHostname(w, f) {
+    w.bytesOf(f.ipv4, 4);
+}
+
+/**
+ * Decodes LOOKUP_HOSTNAME's response.
+ * @param {Uint8Array} p
+ * @returns {object|null} the fields, null when p is too short for them.
+ *          Bytes after them are ignored
+ */
+export function decodeLookupHostname(p) {
+    const r = new FieldReader(p);
+    const f = readLookupHostname(r);
+    return r.short ? null : f;
+}
+
+/**
+ * Encodes LOOKUP_HOSTNAME's response.
+ * @param {object} f - the fields. A missing field is 0 or empty
+ * @returns {Uint8Array}
+ */
+export function encodeLookupHostname(f) {
+    const w = new FieldWriter();
+    writeLookupHostname(w, f);
     return w.bytes();
 }
 

@@ -399,7 +399,7 @@ function showDone(state) {
   $('done-card').hidden = !joined;
   if (!joined || !state.hostname) return;
   if (appearing) $('done-card').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  const url = `http://${state.hostname}.local/`;
+  const url = `http://${state.hostname.hostname}.local/`;
   $('url').textContent = url;
   $('url').href = url;
   $('wifi').textContent = COMMISSIONING_DONE.JOINED(sta.ssid);

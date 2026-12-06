@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import {
     Command, RestartMode, encodeAuthorisedWebsite, encodeHostAliases, encodeHostname, encodeOtaBegin, encodeOtaWrite,
     encodeRestart, encodeSetWifiSta, encodeSettings, encodeWifiScan, errorText, parseAuthorisedWebsites, parseBoards,
-    parseFwInfo, parseHostAliases, parseHostname, parseHwInfo, parsePinMap, parseSettings, parseWifiAp, parseWifiScan, parseWifiSta,
+    parseFwInfo, parseHostAliases, parseHostname, parseHwInfo, parseLookupHostname, parsePinMap, parseSettings, parseWifiAp, parseWifiScan, parseWifiSta,
 } from '../../js/setup/protocol.js';
 import { FieldError } from '../../js/setup/bytes.js';
 import { AirfrogError } from '../../js/airfrog.js';
@@ -21,7 +21,7 @@ const ascii = (s) => [...s].map(c => c.charCodeAt(0));
 
 test('command IDs', () => {
     assert.deepEqual(Object.values(Command), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
-        29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]);
+        29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]);
 });
 
 test('GET_BOARDS', () => {
@@ -113,8 +113,13 @@ test('WIFI_SCAN', () => {
 });
 
 test('hostname and host aliases', () => {
-    assert.equal(parseHostname(b(3, 0, ...ascii('frg'))), 'frg');
+    assert.deepEqual(parseHostname(b(5, 0, ...ascii('frg-2'), 3, 0, ...ascii('frg'))),
+        { hostname: 'frg-2', configuredHostname: 'frg' });
+    assert.throws(() => parseHostname(b(3, 0, ...ascii('frg'))), (e) => /GET_HOSTNAME/.test(e.detail));
     assert.deepEqual([...encodeHostname('frg')], [3, 0, ...ascii('frg')]);
+    assert.deepEqual([...parseLookupHostname(b(192, 168, 0, 145))], [192, 168, 0, 145]);
+    assert.equal(parseLookupHostname(b(0, 0, 0, 0)), null);
+    assert.throws(() => parseLookupHostname(b(0, 0, 0)), (e) => /LOOKUP_HOSTNAME/.test(e.detail));
     const aliases = b(2, 0, 1, 0, 0x61, 3, 0, ...ascii('b.c'));
     assert.deepEqual(parseHostAliases(aliases), ['a', 'b.c']);
     assert.deepEqual([...encodeHostAliases(['a', 'b.c'])], [...aliases]);

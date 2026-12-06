@@ -277,7 +277,7 @@ IMAGE_MODEL_OFFSET = { value = 288, type = "usize", image = true, rust = false, 
 SSID_MAX = { value = 32, type = "usize" }
 WIFI_PASSWORD_MIN = { value = 8, type = "usize" }
 WIFI_PASSWORD_MAX = { value = 63, type = "usize" }
-HOSTNAME_MAX = { value = 63, type = "usize" }
+HOSTNAME_MAX = { value = 32, type = "usize" }
 HOST_ALIASES_MAX = { value = 4, type = "usize" }
 HOST_ALIAS_MAX = { value = 253, type = "usize" }
 LABEL_MAX = { value = 63, type = "usize", comment = "A label of a host alias." }
@@ -438,6 +438,7 @@ SET_STATUS_LED = { value = 0x26 }
 LOCATE = { value = 0x27 }
 GET_RGB = { value = 0x28 }
 SET_RGB = { value = 0x29 }
+LOOKUP_HOSTNAME = { value = 0x2A }
 
 [enums.hello_flag]
 comment = "HELLO's flags."
@@ -1026,9 +1027,24 @@ fields = [
 
 [layouts.HOSTNAME]
 doc = "#### GET_HOSTNAME"
-comment = "GET_HOSTNAME's response and SET_HOSTNAME."
+comment = "GET_HOSTNAME's response."
 fields = [
     { name = "hostname", type = "text" },
+    { name = "configured_hostname", type = "text" },
+]
+
+[layouts.SET_HOSTNAME]
+doc = "#### SET_HOSTNAME"
+comment = "SET_HOSTNAME and LOOKUP_HOSTNAME."
+fields = [
+    { name = "hostname", type = "text" },
+]
+
+[layouts.LOOKUP_HOSTNAME]
+doc = "#### LOOKUP_HOSTNAME"
+comment = "LOOKUP_HOSTNAME's response."
+fields = [
+    { name = "ipv4", type = "bytes", size = 4 },
 ]
 
 [layouts.HOST_ALIASES]
@@ -1673,6 +1689,11 @@ JOINED = { args = ["ssid", "url"], linked = true, comment = "The status once the
 AP_STOPPED = { args = ["ssid", "url"], linked = true, text = "Airfrog Access Point disabled. Open {url} on {ssid}." }
 HOSTNAME_CHANGED = { args = ["name"], text = "Hostname changed to {name}." }
 HOSTNAME_RECONNECT = { args = ["name", "url"], linked = true, text = "Hostname changed to {name}. Open {url} if this page doesn't reconnect." }
+HOSTNAME_CLASH = { args = ["configured", "name"], comment = "While another device uses the configured hostname.", text = "{configured}.local is in use by another device. This Airfrog uses {name}.local until it restarts." }
+HOSTNAME_IN_USE = { args = ["name", "address"], comment = "Before a hostname another device uses is saved.", text = "{name}.local is in use by {address}." }
+CONTINUE = "Continue"
+HOSTNAME_CHANGED_IN_USE = { args = ["name"], text = "Hostname {name} saved. {name}.local is in use by another device." }
+HOSTNAME_RECONNECT_IN_USE = { args = ["name", "url"], linked = true, text = "Hostname {name} saved. {name}.local is in use by another device. Open {url} if this page doesn't reconnect." }
 WIFI_TITLE = "WiFi"
 WIFI_CONNECTED = "Connected"
 WIFI_CONNECTING = "Connecting"
@@ -2180,8 +2201,9 @@ DISCONNECT_ADAPTER = "Disconnect the serial adapter from J2."
 comment = "airfrog.org/web."
 [messages.WEB.entries]
 ADDRESS = "Airfrog address"
-DEFAULT_ADDRESS = { comment = "The address in the field until one is saved.", text = "airfrog.local" }
+ADDRESS_PLACEHOLDER = { comment = "The empty address field's placeholder.", text = "airfrog-XXXX.local" }
 CHANGE = "Change address"
+NO_ADDRESS = { comment = "Connect with the address field empty, in place of CONNECTION.INVALID_ADDRESS.", text = "Invalid address." }
 NO_RESPONSE = { args = ["host"], text = "No response from {host}." }
 BLOCKED = { args = ["site"], text = "Local network access is blocked for {site}. Allow it in the browser's site settings." }
 OPEN = { args = ["host"], comment = "A link to the Airfrog home page, after NO_RESPONSE and BLOCKED.", text = "Open http://{host}/" }
@@ -2293,12 +2315,16 @@ FOUND = { args = ["count"], rust_args = ["usize"], cases = [
     { text = "found {count} Airfrogs:" },
 ] }
 ROW = { args = ["hostname", "address"], rust_args = ["&str", "&str"], text = "  {hostname} {address}" }
+CLASH_ROW = { args = ["hostname", "address", "configured"], rust_args = ["&str", "&str", "&str"], comment = "An Airfrog whose configured hostname another device uses.", text = "  {hostname} {address} ({configured}.local is in use by another device)" }
+CLASH_USER = { args = ["configured", "address"], rust_args = ["&str", "&str"], comment = "With --verbose, under CLASH_ROW, when the configured hostname is found over mDNS.", text = "    {configured}.local in use by {address}" }
 NONE = "No Airfrogs found."
 
 [cli_output.INSPECT]
 NAME = { args = ["model"], rust_args = ["&str"], text = "{AIRFROG} {model}" }
 FIRMWARE = "{UPDATE.TITLE}"
 HOSTNAME = "{NETWORK.HOSTNAME}"
+HOSTNAME_IN_USE = { comment = "During a clash only.", text = "Hostname in use" }
+CLASH = { args = ["configured", "name"], rust_args = ["&str", "&str"], text = "{NETWORK.HOSTNAME_CLASH}" }
 SERIAL_NUMBER = "{ABOUT.SERIAL_NUMBER}"
 MCU = "{ABOUT.MCU}"
 FLASH = "{ABOUT.FLASH}"
@@ -2401,6 +2427,8 @@ NOT_PERMITTED = "Airfrog Access Point settings can only be changed over the Airf
 
 [cli_output.HOSTNAME]
 CHANGED = { args = ["name"], rust_args = ["&str"], text = "{NETWORK.HOSTNAME_CHANGED}\n  Use --airfrog {name}.local to select it." }
+CHANGED_IN_USE = { args = ["name", "address"], rust_args = ["&str", "&str"], text = "Hostname {name} saved. {NETWORK.HOSTNAME_IN_USE}" }
+IN_USE = { args = ["name", "address"], rust_args = ["&str", "&str"], text = "{NETWORK.HOSTNAME_IN_USE}\n  Use --force to change the hostname." }
 
 [cli_output.PASSWORD]
 NEW_PROMPT = "{PASSWORD.NEW_PASSWORD}: "
@@ -2584,7 +2612,7 @@ WRITTEN = { args = ["size", "file"], rust_args = ["usize", "&str"], comment = "W
 INSTALL_DEB = { args = ["file"], rust_args = ["&str"], text = "Install it with:\n  sudo dpkg -i {file}" }
 INSTALL_ZIP = { args = ["file"], rust_args = ["&str"], text = "Unzip {file} and put the airfrog executable on your PATH." }
 ALL_WITH_OUTPUT = "--arch all downloads several files.\n  Use --path to specify a directory."
-UNSUPPORTED_PLATFORM = { args = ["platform", "arches"], rust_args = ["&str", "&str"], text = "No Airfrog CLI build is published for this platform ({platform}).\n  Published architectures: {arches}\n  Specify one with --arch to download it anyway." }
+UNSUPPORTED_PLATFORM = { args = ["platform", "arches"], rust_args = ["&str", "&str"], text = "No Airfrog CLI build is published for this platform ({platform}).\n  Published architectures: {arches}\n  Specify an architecture with --arch." }
 UNKNOWN_ARCH = { args = ["arch", "arches"], rust_args = ["&str", "&str"], text = "Unknown --arch '{arch}'.\n  Published architectures: {arches}" }
 NOT_IN_RELEASE = { args = ["version", "arch", "arches"], rust_args = ["&str", "&str", "&str"], text = "Airfrog CLI v{version} was not built for '{arch}'.\n  It was built for: {arches}" }
 INVALID_VERSION = { args = ["version", "reason"], rust_args = ["&str", "&str"], text = "Could not parse version '{version}':\n  {reason}" }

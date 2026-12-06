@@ -79,6 +79,9 @@ jobs:
       - name: Test the setup module over serial in Chrome
         run: node tests/js/chrome/setup-serial.test.mjs
 
+      - name: Test the Hostname card in Chrome
+        run: node tests/js/chrome/hostname.test.mjs
+
       - name: Test airfrog.org/commissioning's models in Chrome
         run: node tests/js/chrome/models.test.mjs
 

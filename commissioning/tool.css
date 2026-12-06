@@ -88,6 +88,7 @@
 .tool .msg:empty { display: none; }
 .tool .msg.bad { color: var(--bad); }
 .tool .msg.ok { color: var(--accent); }
+.tool .msg.warn { color: var(--warn); }
 .tool p.msg { margin: 0; }
 .tool .actions + .msg { margin-top: 10px; }
 .tool .msg a { color: var(--link); }

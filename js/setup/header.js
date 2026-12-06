@@ -32,7 +32,7 @@ export class Header {
     /** @param {import('./setup.js').SetupState} s */
     update(s) {
         if (s.hostname) {
-            this.host.textContent = `${s.hostname}.local`;
+            this.host.textContent = `${s.hostname.hostname}.local`;
         }
         const ip = s.sta?.state === StaState.CONNECTED ? ipv4(s.sta.ipv4) : s.ap?.on ? ipv4(s.ap.ipv4) : null;
         const name = s.hw ? knownModelName(s.hw.model) : null;

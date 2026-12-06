@@ -194,6 +194,14 @@ export const NETWORK = {
     HOSTNAME_CHANGED: (name) => `Hostname changed to ${name}.`,
     /** @returns {LinkedText} */
     HOSTNAME_RECONNECT: (name, url) => [`Hostname changed to ${name}. Open `, { url }, " if this page doesn't reconnect."],
+    /** While another device uses the configured hostname. */
+    HOSTNAME_CLASH: (configured, name) => `${configured}.local is in use by another device. This Airfrog uses ${name}.local until it restarts.`,
+    /** Before a hostname another device uses is saved. */
+    HOSTNAME_IN_USE: (name, address) => `${name}.local is in use by ${address}.`,
+    CONTINUE: 'Continue',
+    HOSTNAME_CHANGED_IN_USE: (name) => `Hostname ${name} saved. ${name}.local is in use by another device.`,
+    /** @returns {LinkedText} */
+    HOSTNAME_RECONNECT_IN_USE: (name, url) => [`Hostname ${name} saved. ${name}.local is in use by another device. Open `, { url }, " if this page doesn't reconnect."],
     WIFI_TITLE: 'WiFi',
     WIFI_CONNECTED: 'Connected',
     WIFI_CONNECTING: 'Connecting',
@@ -253,7 +261,7 @@ export const NETWORK = {
     /** The Hostname card's title and field. */
     HOSTNAME: 'Hostname',
     HOSTNAME_TIP: 'Name of this Airfrog on your network. Changing it causes Airfrog to disconnect and reconnect.',
-    INVALID_HOSTNAME: 'Hostname must be 1 to 63 letters, digits and hyphens, not starting or ending with a hyphen.',
+    INVALID_HOSTNAME: 'Hostname must be 1 to 32 letters, digits and hyphens, not starting or ending with a hyphen.',
     HOST_ALIASES: 'Host aliases',
     HOST_ALIASES_TIP: "Other names for Airfrog, for example from your router's DNS. Up to 4, separated by spaces.",
     TOO_MANY_ALIASES: 'Too many host aliases. Maximum 4.',
@@ -789,9 +797,11 @@ export const COMMISSIONING_DONE = {
 /** airfrog.org/web. */
 export const WEB = {
     ADDRESS: 'Airfrog address',
-    /** The address in the field until one is saved. */
-    DEFAULT_ADDRESS: 'airfrog.local',
+    /** The empty address field's placeholder. */
+    ADDRESS_PLACEHOLDER: 'airfrog-XXXX.local',
     CHANGE: 'Change address',
+    /** Connect with the address field empty, in place of CONNECTION.INVALID_ADDRESS. */
+    NO_ADDRESS: 'Invalid address.',
     NO_RESPONSE: (host) => `No response from ${host}.`,
     BLOCKED: (site) => `Local network access is blocked for ${site}. Allow it in the browser's site settings.`,
     /** A link to the Airfrog home page, after NO_RESPONSE and BLOCKED. */

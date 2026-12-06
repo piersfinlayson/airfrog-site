@@ -51,7 +51,7 @@ test('commands through the transport, with lines split into single bytes', async
     const transport = new SerialTransport(serial, await serial.hello(HELLO));
     assert.equal(transport.closes, false);
     await transport.command(Command.SET_HOSTNAME, encodeHostname('bench'), 200);
-    assert.equal(parseHostname(await transport.command(Command.GET_HOSTNAME, undefined, 200)), 'bench');
+    assert.equal(parseHostname(await transport.command(Command.GET_HOSTNAME, undefined, 200)).hostname, 'bench');
   });
 });
 
@@ -64,9 +64,9 @@ test('requests made at once are sent one at a time, each with its own response',
       serial.command(Command.SET_HOSTNAME, encodeHostname('-')),
     ]);
     assert.equal(saved.status, 'fulfilled');
-    assert.equal(parseHostname(hostname.value), 'bench');
+    assert.equal(parseHostname(hostname.value).hostname, 'bench');
     assert.equal(failed.status, 'rejected', 'an invalid hostname fails, not another request');
-    assert.equal(parseHostname(await serial.command(Command.GET_HOSTNAME)), 'bench');
+    assert.equal(parseHostname(await serial.command(Command.GET_HOSTNAME)).hostname, 'bench');
   });
 });
 
@@ -159,8 +159,9 @@ test('takes only a message with RESPONSE set as the response', async () => {
   const { value } = await reader.read();
   const request = decodeLine(value.subarray(0, -1));
   assert.deepEqual(request, { type: AIRFROG_CMD, flags: 0, payload: new Uint8Array([Command.GET_HOSTNAME, 0]) });
-  await writer.write(encodeLine(AIRFROG_CMD, encodeHostname('wrong')));
-  await writer.write(encodeLine(AIRFROG_CMD, encodeHostname('right'), HEADER_RESPONSE));
-  assert.equal(parseHostname(await reply), 'right');
+  const response = (name) => new Uint8Array([...encodeHostname(name), ...encodeHostname(name)]);
+  await writer.write(encodeLine(AIRFROG_CMD, response('wrong')));
+  await writer.write(encodeLine(AIRFROG_CMD, response('right'), HEADER_RESPONSE));
+  assert.equal(parseHostname(await reply).hostname, 'right');
   await serial.close();
 });

@@ -135,6 +135,11 @@ export class FakeAirfrog {
         this.scan = { state: 0, networks: [] };
         this.settings = { ...this.config.settings };
         this.hostname = this.config.hostname;
+        // The hostname in use after a clash, or null.
+        this.hostnameInUse = this.config.hostnameInUse ?? null;
+        // Other devices' hostnames, by hostname in lower case: each one's
+        // IPv4 address.
+        this.otherHostnames = { ...this.config.otherHostnames };
         this.aliases = [...this.config.aliases];
         this.websites = [...this.config.websites];
         this.served = 0;
@@ -419,9 +424,10 @@ class Session {
                 this.reply(new Uint8Array(0));
                 return fake.closeAll(4003);
             }
-            case 0x07: return this.reply(text(fake.hostname));
+            case 0x07: return this.reply(cat(text(fake.hostnameInUse ?? fake.hostname), text(fake.hostname)));
             case 0x08:
                 fake.hostname = readText(f, 0)[0];
+                fake.hostnameInUse = null;
                 this.reply(new Uint8Array(0));
                 return fake.closeAll(4006);
             case 0x09: return this.reply(cat(u16(fake.aliases.length), ...fake.aliases.map(text)));
@@ -707,6 +713,13 @@ class Session {
                     colours.forEach((x, i) => { fake.colours[i] = x; });
                 }
                 return this.reply(new Uint8Array(0));
+            }
+            case 0x2A: {
+                const [name, end] = readText(f, 0);
+                if (end !== f.length) return this.close(4000);
+                if (!/^[A-Za-z0-9]([A-Za-z0-9-]{0,30}[A-Za-z0-9])?$/.test(name)) return this.error(7);
+                fake.lookups = (fake.lookups ?? 0) + 1;
+                return this.reply(new Uint8Array(fake.otherHostnames[name.toLowerCase()] ?? [0, 0, 0, 0]));
             }
             default: return this.close(4000);
         }

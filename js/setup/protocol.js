@@ -10,10 +10,10 @@ import {
     AP_ON, BOOT_WINDOW_AUTO, BOOT_WINDOW_MAX_MS, Command, Interface, Ipv4Mode, PinLevel, PinRole, RESCAN_DB_MAX, RESCAN_MIN_S,
     RestartMode, SCAN_START, ScanSecurity, ScanState, SetStaFlag, SettingsFlag, StaFlag, StaReason, StaState,
     decodeBoards, decodeFwInfo,
-    decodeAuthorisedWebsites, decodeHello, decodeHostAliases, decodeHostname, decodeHwInfo, decodePinMap, decodeScan,
-    decodeSettings,
+    decodeAuthorisedWebsites, decodeHello, decodeHostAliases, decodeHostname, decodeHwInfo, decodeLookupHostname,
+    decodePinMap, decodeScan, decodeSettings,
     decodeWifiAp, decodeWifiSta, encodeAuthorisedWebsite as encodeWebsite, encodeHostAliases as encodeAliases,
-    encodeHostname as encodeName,
+    encodeSetHostname as encodeName,
     encodeOtaBegin as encodeBegin, encodeOtaWrite as encodeWrite, encodeRestart as encodeRestartFields,
     encodeSetWifiAp as encodeWifiAp, encodeSetWifiSta as encodeWifi, encodeSettings as encodeSettingsFields,
     encodeWifiScan as encodeScan, SIGNATURE_LEN,
@@ -116,12 +116,27 @@ export function encodeSetWifiSta(wifi) {
     });
 }
 
+/**
+ * @returns {{hostname: string, configuredHostname: string}} the hostname in
+ *          use and the saved one
+ */
 export function parseHostname(p) {
-    return need(decodeHostname(p), p, 'GET_HOSTNAME response').hostname;
+    const { hostname, configuredHostname } = need(decodeHostname(p), p, 'GET_HOSTNAME response');
+    return { hostname, configuredHostname };
 }
 
+/** SET_HOSTNAME's and LOOKUP_HOSTNAME's fields. */
 export function encodeHostname(name) {
     return encodeName({ hostname: name });
+}
+
+/**
+ * @returns {Uint8Array|null} the IPv4 address of the device that uses the
+ *          hostname, or null
+ */
+export function parseLookupHostname(p) {
+    const { ipv4 } = need(decodeLookupHostname(p), p, 'LOOKUP_HOSTNAME response');
+    return ipv4.some(b => b !== 0) ? ipv4 : null;
 }
 
 export function parseHostAliases(p) {

@@ -3,14 +3,14 @@
 // MIT License
 
 // airfrog.org/web in headless Chrome, served from 127.0.0.1 with a stand-in
-// Airfrog on another port of 127.0.0.1. Checks the form, an invalid address,
-// no response and its link, the blocked text, the frame and its content, Change
-// address, a saved address connecting again, an alias opening in the tab only
-// from a click, the time allowed while Chrome asks for the permission, and a
-// frame refused by another site's frame-ancestors header against the header
-// Airfrog sends. Chrome's own prompt isn't tested: the permission is granted
-// by script, and a stand-in replaces permissions.query where a test needs
-// 'prompt' or 'denied'.
+// Airfrog on another port of 127.0.0.1. Checks the form, an empty and an
+// invalid address, no response and its link, the blocked text, the frame and
+// its content, Change address, a saved address connecting again, an alias
+// opening in the tab only from a click, the time allowed while Chrome asks for
+// the permission, and a frame refused by another site's frame-ancestors header
+// against the header Airfrog sends. Chrome's own prompt isn't tested: the
+// permission is granted by script, and a stand-in replaces permissions.query
+// where a test needs 'prompt' or 'denied'.
 //
 // Usage: node tests/js/chrome/web.test.mjs
 //   CHROME  Chrome's path (default: macOS's)
@@ -124,12 +124,19 @@ try {
     check(await page.eval(q('h1', 'e.textContent')) === 'Airfrog Web', 'the page\'s heading is Airfrog Web');
     check(await page.eval(`document.querySelector('label').textContent`) === 'Airfrog address',
         'the field is labelled Airfrog address');
-    check(await page.eval(q('input[name=address]', 'e.value')) === 'airfrog.local', 'the field starts as airfrog.local');
+    check(await page.eval(q('input[name=address]', 'e.value === "" && e.placeholder')) === 'airfrog-XXXX.local',
+        'the field starts empty, with placeholder airfrog-XXXX.local');
     check(await page.eval(q('form button', 'e.textContent')) === 'Connect', 'the button is Connect');
     check(await page.eval(`!document.querySelector('iframe')`), 'the form doesn\'t display a frame');
     await page.until(`document.querySelector('.site-head')`, 5000);
     check(await page.eval(`!!document.querySelector('.site-foot') || !!document.getElementById('footer')`),
         'the site header and footer load');
+
+    // An empty address
+    await page.eval(clickConnect, true);
+    check(await page.eval(message) === 'Invalid address.' &&
+        await page.eval(q('input[name=address]', 'e.hasAttribute("aria-invalid")')),
+        'an empty address is invalid, and the field is marked invalid');
 
     // An invalid address
     await page.eval(typeAddress('https://airfrog.local'));

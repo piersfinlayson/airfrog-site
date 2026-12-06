@@ -31,7 +31,7 @@ import { AwpSocket, EXTENSION_KEY } from '../../js/awp.js';
 import { pbkdf2HmacSha256, sha256 } from '../../js/sha256.js';
 import {
     AIRFROG_CMD, CLAIM, Command, ERROR, HELLO, IDENTIFY, RELEASE, TARGET, TARGET_CMD, encodeAirfrogCmd, encodeExtCmd,
-    encodeExtImage, encodeHostname, encodeSetExtensions,
+    encodeExtImage, encodeSetExtensions, encodeSetHostname,
 } from '../../js/schema.js';
 
 const encoder = new TextEncoder();
@@ -475,12 +475,12 @@ test('an extension UI from a full access website has every request forwarded', a
     globalThis.window = w.frame;
     const { Airfrog } = await import('../../js/airfrog.js');
     let airfrog = await Airfrog.connectExtension();
-    let e = await airfrog.airfrogCmd(Command.SET_HOSTNAME, encodeHostname({ hostname: 'bench' }), 1000).catch(x => x);
+    let e = await airfrog.airfrogCmd(Command.SET_HOSTNAME, encodeSetHostname({ hostname: 'bench' }), 1000).catch(x => x);
     assert.equal(e.code, 'NOT_PERMITTED', 'not listed: limited');
     airfrog.close();
     websites = [uiOrigin];
     airfrog = await Airfrog.connectExtension();
-    await airfrog.airfrogCmd(Command.SET_HOSTNAME, encodeHostname({ hostname: 'bench' }), 1000).catch(x => x);
+    await airfrog.airfrogCmd(Command.SET_HOSTNAME, encodeSetHostname({ hostname: 'bench' }), 1000).catch(x => x);
     assert.equal(fake.hostname, 'bench', 'listed when the connection opens: every request forwarded');
     await until(() => airfrog.isClosed());
     link.close();

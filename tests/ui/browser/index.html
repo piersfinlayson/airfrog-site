@@ -63,6 +63,9 @@ const fake = new FakeAirfrog({
     ...(params.has('model') ? { model: Number(params.get('model')) } : {}),
     ...(params.has('otamodel') ? { otaModel: Number(params.get('otamodel')) } : {}),
     stuck: params.has('stuck'),
+    hostnameInUse: params.get('inuse'),
+    otherHostnames: Object.fromEntries((params.get('others')?.split(',') ?? []).map(o => o.split('@'))
+        .map(([name, ip]) => [name, ip.split('.').map(Number)])),
     wifiPassword: !params.has('open'),
     ssid: params.get('ssid') ?? 'home',
     ...(params.has('fw') ? { version: params.get('fw').split('.').map(Number), commit: '5e6f7a8b' } : {}),

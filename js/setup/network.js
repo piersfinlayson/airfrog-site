@@ -6,14 +6,14 @@
 // and the hostname with host aliases.
 
 import {
-    button, card, changed, check, editable, field, h, input, linked, message, rows, setPill, showErrors, showRow,
-    signal,
+    button, card, changed, check, editable, field, h, input, linked, message, prompt, rows, setPill, showErrors,
+    showRow, signal,
 } from './dom.js';
 import { NETWORK, PASSWORD, SETTINGS, VALUES, WIFI_AP } from '../messages.js';
 import { ipv4, ipv6, isZero, macText, signalBars } from './format.js';
 import {
-    BOOT_WINDOW_AUTO, Command, Interface, Ipv4Mode, ScanState, ScanSecurity, StaReason, StaState, encodeWifiScan, errorText,
-    overAp, parseWifiScan,
+    BOOT_WINDOW_AUTO, Command, Interface, Ipv4Mode, ScanState, ScanSecurity, StaReason, StaState, encodeHostname,
+    encodeWifiScan, errorText, overAp, parseLookupHostname, parseWifiScan,
 } from './protocol.js';
 import { checkAliases, checkHostname, checkSettings, checkWifi, checkWifiAp } from './validate.js';
 import { HOSTNAME_MAX, SSID_MAX, WIFI_PASSWORD_MAX } from '../schema.js';
@@ -417,7 +417,7 @@ export class JoinView extends View {
             this.msg.say(PASSWORD.FIRST_SETUP, 'bad');
             return;
         }
-        const host = setup.state.hostname ? `${setup.state.hostname}.local` : location.host;
+        const host = setup.state.hostname ? `${setup.state.hostname.hostname}.local` : location.host;
         setup.expectClose({ message: linked(NETWORK.JOINING_RECONNECT(values.ssid, `http://${host}/`)) });
         // The form keeps what was saved until the next connection reads it.
         if (await setup.save(this.msg, Command.SET_WIFI_STA, fields, NETWORK.JOINING(values.ssid))) {
@@ -438,12 +438,15 @@ export class HostnameView extends View {
     constructor(setup) {
         super(setup);
         this.msg = message();
+        this.clash = message();
+        this.confirm = prompt();
         this.name = input('hostname', { maxLength: HOSTNAME_MAX });
         this.form = editable(h('form', { onsubmit: (e) => { e.preventDefault(); this.form.run(() => this.save()); } },
             field(NETWORK.HOSTNAME, h('div', { class: 'field' }, this.name, h('span', { class: 'suffix' }, '.local')),
                 NETWORK.HOSTNAME_TIP),
+            this.clash,
             h('div', { class: 'row' }, h('button', { class: 'primary' }, SETTINGS.SAVE)),
-            this.msg));
+            this.confirm.element, this.msg));
         this.aliasesMsg = message();
         this.aliases = editable(h('form', { onsubmit: (e) => { e.preventDefault(); this.aliases.run(() => this.saveAliases()); } },
             field(NETWORK.HOST_ALIASES, input('aliases'), NETWORK.HOST_ALIASES_TIP),
@@ -454,10 +457,17 @@ export class HostnameView extends View {
     }
 
     update({ hostname, aliases }) {
+        if (this.airfrog !== this.setup.link) {
+            this.confirm.element.hidden = true;
+        }
         this.connection(this.msg, this.aliasesMsg);
-        if (hostname !== null && !this.form.dirty) {
-            this.name.value = hostname;
-            this.form.filled();
+        if (hostname !== null) {
+            const { hostname: name, configuredHostname: configured } = hostname;
+            this.clash.say(name === configured ? '' : NETWORK.HOSTNAME_CLASH(configured, name), 'warn');
+            if (!this.form.dirty) {
+                this.name.value = configured;
+                this.form.filled();
+            }
         }
         if (aliases && !this.aliases.dirty) {
             this.aliases.elements.aliases.value = aliases.join(' ');
@@ -472,8 +482,40 @@ export class HostnameView extends View {
         if (!showErrors(this.form, this.msg, errors)) {
             return;
         }
-        setup.expectClose({ message: linked(NETWORK.HOSTNAME_RECONNECT(name, `http://${name}.local/`)) });
-        if (!await setup.save(this.msg, Command.SET_HOSTNAME, fields, NETWORK.HOSTNAME_CHANGED(name))) {
+        // Commissioning, over serial, doesn't check.
+        if (setup.state.interface !== Interface.SERIAL) {
+            let user;
+            try {
+                user = parseLookupHostname(await setup.command(Command.LOOKUP_HOSTNAME, encodeHostname(name)));
+            } catch (e) {
+                this.msg.say(`${SETTINGS.SAVE_FAILED} ${errorText(e)}`, 'bad');
+                return;
+            }
+            if (user) {
+                this.msg.say('');
+                this.confirm.ask(NETWORK.HOSTNAME_IN_USE(name, ipv4(user)), NETWORK.CONTINUE,
+                    () => this.form.run(() => this.write(name, fields, true)));
+                return;
+            }
+        }
+        await this.write(name, fields, false);
+    }
+
+    /**
+     * Sends SET_HOSTNAME.
+     * @param {boolean} inUse - whether another device uses name
+     */
+    async write(name, fields, inUse) {
+        const setup = this.setup;
+        const { sta, ap } = setup.state;
+        // Another device is name.local, so the page reconnects through Airfrog's IP address.
+        const ip = !inUse ? null : overAp(setup.state.interface) ? ap?.ipv4
+            : sta?.state === StaState.CONNECTED ? sta.ipv4 : null;
+        const url = ip ? `http://${ipv4(ip)}/` : `http://${name}.local/`;
+        setup.expectClose({ message: linked(inUse ? NETWORK.HOSTNAME_RECONNECT_IN_USE(name, url)
+            : NETWORK.HOSTNAME_RECONNECT(name, url)) });
+        const done = inUse ? NETWORK.HOSTNAME_CHANGED_IN_USE(name) : NETWORK.HOSTNAME_CHANGED(name);
+        if (!await setup.save(this.msg, Command.SET_HOSTNAME, fields, done)) {
             setup.cancelExpected();
         } else if (!setup.closes) {
             this.form.dirty = false;

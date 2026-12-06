@@ -187,7 +187,7 @@ try {
       }
       ssid = network ?? ssid;
     }
-    const hostname = parseHostname(await send(Command.GET_HOSTNAME));
+    const { hostname } = parseHostname(await send(Command.GET_HOSTNAME));
     process.stdout.write(`Hostname: ${hostname}\nURL: http://${hostname}.local/\n`);
     let sta = parseWifiSta(await send(Command.GET_WIFI_STA));
     if (ssid) {

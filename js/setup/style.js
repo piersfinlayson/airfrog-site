@@ -107,6 +107,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 .msg:empty { display: none; }
 .msg.bad { color: var(--bad); }
 .msg.ok { color: var(--accent); }
+.msg.warn { color: var(--warn); }
 p.msg { margin: 0; }
 .actions + .msg { margin-top: 10px; }
 .msg a { color: var(--link); }

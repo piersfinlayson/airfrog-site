@@ -71,7 +71,8 @@ function probe(address, status) {
     });
 }
 
-const addressField = input('address', { value: saved() ?? WEB.DEFAULT_ADDRESS, spellcheck: false, autocapitalize: 'off' });
+const addressField = input('address', { value: saved() ?? '', placeholder: WEB.ADDRESS_PLACEHOLDER, spellcheck: false,
+  autocapitalize: 'off' });
 const connectButton = h('button', { type: 'submit' }, COMMISSIONING_CONNECT.CONNECT);
 const msg = message();
 const form = h('form', { onsubmit: (e) => { e.preventDefault(); submit(); } },
@@ -116,7 +117,8 @@ async function submit() {
     const address = parseAddress(addressField.value);
     if (!address) {
         addressField.setAttribute('aria-invalid', 'true');
-        msg.say(CONNECTION.INVALID_ADDRESS(addressField.value.trim()), 'bad');
+        const typed = addressField.value.trim();
+        msg.say(typed ? CONNECTION.INVALID_ADDRESS(typed) : WEB.NO_ADDRESS, 'bad');
         return;
     }
     busy(true);

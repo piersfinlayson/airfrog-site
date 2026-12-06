@@ -56,7 +56,8 @@ export const READS = {
  * @property {Array<Uint8Array>} releaseKeys - HELLO's release keys, empty over serial
  * @property {object|null} hw - GET_HW_INFO's
  * @property {object|null} fw - GET_FW_INFO's
- * @property {string|null} hostname
+ * @property {{hostname: string, configuredHostname: string}|null} hostname -
+ *           GET_HOSTNAME's
  * @property {object|null} sta - GET_WIFI_STA's
  * @property {object|null} ap - GET_WIFI_AP's
  * @property {Array<string>|null} aliases

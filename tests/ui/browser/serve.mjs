@@ -28,7 +28,8 @@
 // ?newkeys=HEX,HEX and ?newmanifest=URL the firmware's after an update.
 // ?fullaccess=URL,URL is the Airfrog manifest's full_access_websites,
 // ?recovery has recovery through the target on and ?ledoff has the status LED
-// disabled.
+// disabled. ?inuse=NAME is the hostname in use after a clash, and
+// ?others=NAME@ADDRESS,NAME@ADDRESS other devices' hostnames.
 
 import fs from 'node:fs';
 import http from 'node:http';

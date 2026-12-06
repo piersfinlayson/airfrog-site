@@ -64,8 +64,8 @@ test('WiFi with a static IPv4 address', () => {
 test('hostnames', () => {
     assert.deepEqual([...checkHostname('airfrog-2').fields], [9, 0, ...new TextEncoder().encode('airfrog-2')]);
     assert.ok(checkHostname('a').fields);
-    assert.ok(checkHostname('a'.repeat(63)).fields);
-    for (const bad of ['', '-a', 'a-', 'a.b', 'a_b', 'a'.repeat(64)]) {
+    assert.ok(checkHostname('a'.repeat(32)).fields);
+    for (const bad of ['', '-a', 'a-', 'a.b', 'a_b', 'a'.repeat(33)]) {
         assert.deepEqual(fieldsOf(checkHostname(bad)), ['hostname'], bad);
     }
 });

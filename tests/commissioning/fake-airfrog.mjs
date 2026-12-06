@@ -288,7 +288,7 @@ export class FakeAirfrog {
       case GET_AUTHORISED_WEBSITES:
         return f.length ? null : concat(le16(this.websites.length), ...this.websites.map(textField));
       case GET_HOSTNAME:
-        return f.length ? null : textField(this.hostname);
+        return f.length ? null : concat(textField(this.hostname), textField(this.hostname));
       case GET_HOST_ALIASES:
         return f.length ? null : concat(le16(this.aliases.length), ...this.aliases.map(textField));
       case SET_PASSWORD:
