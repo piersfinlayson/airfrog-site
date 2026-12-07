@@ -7,7 +7,7 @@
 
 Usage: airfrog_admin.py ADDRESS:PORT HOST [PASSWORD] COMMAND [ARG]
   ADDRESS:PORT  where Airfrog listens, for example 127.0.0.1:18180
-  HOST          a Host Airfrog accepts, for example airfrog
+  HOST          a Host Airfrog accepts, for example its IPv4 address
   PASSWORD      Airfrog's password, '-' for none
   COMMAND       get-aliases | set-aliases A,B | set-password PW | clear-password
 

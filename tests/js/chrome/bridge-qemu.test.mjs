@@ -32,7 +32,7 @@ const check = (ok, what) => {
     process.stdout.write(`${ok ? 'ok  ' : 'FAIL'} ${what}\n`);
 };
 
-admin('airfrog', '-', 'set-aliases', '127.0.0.1');
+admin('10.0.2.15', '-', 'set-aliases', '127.0.0.1');
 const browser = await start({ airfrog, bridgePort: Number(process.env.BRIDGE_PORT ?? 18190) });
 const { cdp, bridgeHost } = browser;
 const BRIDGE_PAGE = `http://${bridgeHost}/`;

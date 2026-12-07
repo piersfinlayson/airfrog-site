@@ -442,22 +442,22 @@ try {
     check(gap === 10, `the status line is 10 px below the buttons (${gap})`);
     await shot(files, 'extensions-install-from-file');
 
-    // The password changed from elsewhere: no extension UI login until the
-    // user logs in again.
+    // The password changed from elsewhere: an extension UI opened before the
+    // page loads again doesn't log in with the old password, and the page loads
+    // again without the extension UIs.
     const locked = await cdp.open(`${PAGE}?password=frog&${reloadParams}`);
     await locked.until(`document.querySelector('input[name=password]')?.offsetParent`, 15000);
     await locked.eval(`(i => { i.value = 'frog'; i.dispatchEvent(new Event('input')); i.form.requestSubmit(); return true; })(
         document.querySelector('input[name=password]'))`);
     await locked.until(`${tabs} === 'Local Test,Target,Network,System,Advanced,Extensions'`, 15000);
     await locked.eval(`window.fake.key = new Uint8Array(32).fill(7); window.fake.closeAll(4003); true`);
-    await locked.until(`document.querySelector('input[name=password]')?.offsetParent`, 10000);
-    const logins = `window.fake.received.filter(r => r.type === 2).length`;
-    const loginsBefore = await locked.eval(logins);
     await locked.eval(click('Local Test'));
     await frameUntil(locked, LOCAL_UI, `/Failed/.test(${frameText})`);
-    await new Promise(r => setTimeout(r, 500));
-    check(await locked.eval(logins) === loginsBefore,
-        `no extension UI login with the old password (${await locked.eval(logins) - loginsBefore} sent)`);
+    await locked.until(`window.reloads === 1 && document.querySelector('input[name=password]')?.offsetParent`, 10000);
+    const after = await locked.eval(`({ tabs: [...document.querySelectorAll('nav button')].map(b => b.textContent).join(),
+        frames: document.querySelectorAll('iframe').length, closes: window.fake.closes.join() })`);
+    check(!after.tabs.includes('Local Test') && after.frames === 0 && !after.closes.split(',').includes('4002'),
+        `the old password isn't sent, and the page loads again without extension UIs (${JSON.stringify(after)})`);
     for (const p of [ui, again, locked]) {
         const errors = p.console.filter(l => l.startsWith('EXCEPTION'));
         check(errors.length === 0, `no exceptions (${errors.join(' | ')})`);

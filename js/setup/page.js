@@ -18,6 +18,28 @@ import { versionText } from './format.js';
 import { AIRFROG_TLD } from '../urls.js';
 import { AIRFROG, FULL_UI_NOT_LOADED, HOME_PAGE, PAGE, PASSWORD, SETTINGS } from '../messages.js';
 
+const LOGIN_NOTE_KEY = 'airfrog-login-note';
+
+/** Keeps the login card's message for the page loaded next. */
+function keepLoginNote(message, expected, storage = globalThis.sessionStorage) {
+    try {
+        storage.setItem(LOGIN_NOTE_KEY, JSON.stringify({ message, expected }));
+    } catch (e) {
+        // The login card is displayed without the message.
+    }
+}
+
+/** @returns {{message: string|null, expected: boolean}|null} the message keepLoginNote() kept, removing it */
+function takeLoginNote(storage = globalThis.sessionStorage) {
+    try {
+        const kept = storage.getItem(LOGIN_NOTE_KEY);
+        storage.removeItem(LOGIN_NOTE_KEY);
+        return kept ? JSON.parse(kept) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 /**
  * @typedef {object} Tab
  * @property {string} id - also the URL's hash for the tab, when recorded
@@ -48,6 +70,7 @@ export class Page {
         this.session = session ?? new Session(location.host);
         this.recordTab = recordTab;
         this.onRender = onRender;
+        this.loginNote = takeLoginNote();
         this.header = new Header(location.hostname || AIRFROG);
         this.setup = new Setup({ session: this.session, firmware, firmwareError,
             onRender: (s) => this.#rendered(s) });
@@ -148,10 +171,28 @@ export class Page {
     }
 
     #status(status) {
+        // Nothing the page read can be trusted once Airfrog requires the
+        // password, so the page loads again. Until it does, and if the
+        // reload is cancelled, the login card is displayed alone.
+        const reload = status.state === 'password' && this.opened;
+        if (reload) {
+            this.opened = false;
+        } else if (status.state === 'password') {
+            if (this.loginNote && !status.message) {
+                status = { ...status, message: this.loginNote.message, expected: this.loginNote.expected };
+            }
+            this.loginNote = null;
+        } else if (status.state === 'connected') {
+            this.loginNote = null;
+        }
         this.via = status.via ?? this.via;
         this.connection.update(status);
         this.state.connected = status.state === 'connected';
         this.render();
+        if (reload) {
+            keepLoginNote(status.message, status.expected);
+            location.reload();
+        }
     }
 
     async #connected() {

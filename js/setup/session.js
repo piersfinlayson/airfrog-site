@@ -42,6 +42,8 @@ export class Session extends EventTarget {
     #reset;
     #retryMs;
     #password = null;
+    // Whether #password is the one the user just entered, until it is tried
+    #entered = false;
     #hasPassword = false;
     #airfrog = null;
     #expected = null;
@@ -98,6 +100,7 @@ export class Session extends EventTarget {
     /** Connects with password, which the password form provides. */
     login(password) {
         this.#password = password;
+        this.#entered = true;
         this.#attempt(CONNECTION.LOGGING_IN);
     }
 
@@ -192,12 +195,14 @@ export class Session extends EventTarget {
         clearTimeout(this.#timer);
         this.#timer = null;
         this.#status('connecting', message, expected);
+        const entered = this.#entered;
+        this.#entered = false;
         let airfrog;
         try {
             airfrog = await this.#connect(this.#host, this.#password, { confirming: this.#confirming });
         } catch (e) {
             this.#attempting = false;
-            this.#failed(e);
+            this.#failed(e, entered);
             return;
         }
         this.#attempting = false;
@@ -214,7 +219,7 @@ export class Session extends EventTarget {
         this.dispatchEvent(new CustomEvent('connected', { detail: airfrog }));
     }
 
-    #failed(e) {
+    #failed(e, entered) {
         if (FINAL.has(e.code)) {
             this.#status('failed', e.message);
             return;
@@ -228,6 +233,11 @@ export class Session extends EventTarget {
                 this.#loginNote = null;
                 return;
             case 'LOGIN_FAILED':
+                // A password that logged in before fails once it has been
+                // changed over another connection.
+                this.#password = null;
+                this.#status('password', entered ? e.message : CONNECTION.LOG_IN_AGAIN, false, this.#via);
+                return;
             case 'LOGIN_BLOCKED':
                 this.#password = null;
                 this.#status('password', e.message, false, this.#via);
@@ -248,8 +258,13 @@ export class Session extends EventTarget {
             return;
         }
         this.#airfrog = null;
-        const expected = this.#expected;
+        let expected = this.#expected;
         this.#expected = null;
+        // A close for a password changed over another connection isn't the
+        // close expectClose() recorded.
+        if (expected && !('password' in expected) && error.code === 'PASSWORD_CHANGED') {
+            expected = null;
+        }
         if (expected && 'password' in expected) {
             this.#password = expected.password;
         }

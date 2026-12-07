@@ -95,7 +95,7 @@ const qemu = (route) => new Promise((resolve, reject) => {
     http.get({ host: AIRFROG_HOST, port: Number(AIRFROG_PORT), path: route }, (r) => { r.resume(); r.on('end', resolve); })
         .on('error', reject);
 });
-const admin = (password, ...args) => execFileSync('python3', [ADMIN, AIRFROG, args[0] === 'set-aliases' ? 'airfrog' : '127.0.0.1',
+const admin = (password, ...args) => execFileSync('python3', [ADMIN, AIRFROG, args[0] === 'set-aliases' ? '10.0.2.15' : '127.0.0.1',
     password, ...args],
     { encoding: 'utf8', env: { ...process.env, AIRFROG_V2: V2 } }).trim();
 /** A connection of this script's own to Airfrog, over the access point when ap. */
@@ -552,7 +552,12 @@ try {
     })();
     check(otherKey === 'SIGNATURE_INVALID', `Airfrog refuses an extension signed with another key (${otherKey})`);
 
-    // The recovery button's access point
+    // The recovery button's access point. The pages logged in earlier are
+    // closed first, as each would load again when the password changes and its
+    // new connection could take the mark /qemu-ap sets.
+    for (const p of [first, station, ui]) {
+        await cdp.send('Target.closeTarget', { targetId: p.targetId });
+    }
     await qemu('/qemu-button?ms=180000');
     relayState.ap = true;
     const button = await cdp.open(`${PAGE}#local`);

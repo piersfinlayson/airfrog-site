@@ -243,7 +243,7 @@ async function throttled(page, rate, fn) {
 let password = null;
 try {
     if (QEMU) {
-        admin('airfrog', '-', 'set-aliases', '127.0.0.1');
+        admin('10.0.2.15', '-', 'set-aliases', '127.0.0.1');
     }
     // The throttling rate at which PBKDF2's 100,000 iterations take SLOW_MS.
     const calibrate = await cdp.open(QEMU ? `${PAGE}#local` : `${PAGE}?fallback=x`);

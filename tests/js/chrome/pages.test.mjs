@@ -10,8 +10,9 @@
 // the firmware manifest's offer, the check of a chosen firmware file, the reason Airfrog's setup displays, the tooltips,
 // the System tab's order and Model, the header's model, the browser tab
 // title, the header pill, Restart, the rescan settings, a failed join's status,
-// the saved static settings while Airfrog isn't connected and the Status LED
-// card.
+// the saved static settings while Airfrog isn't connected, the Status LED
+// card, the page loading again when Airfrog requires the password, and the
+// login card's message after a password changed elsewhere.
 //
 // Run ci/test-deps.sh first.
 //
@@ -24,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cdp, startChrome } from './harness.mjs';
-import { ERRORS, SETTINGS, STATUS_LED, UPDATE } from '../../../js/messages.js';
+import { CONNECTION, ERRORS, SETTINGS, STATUS_LED, UPDATE } from '../../../js/messages.js';
 import { IMAGE_MODEL_OFFSET, MODELS, Model } from '../../../build/test-deps/schema/js/schema.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -375,6 +376,75 @@ try {
     await newer.until(ready, 15000);
     check(await newer.eval(`[...document.querySelectorAll('nav button')].find(b => b.getAttribute('aria-selected') === 'true')
         .textContent`) === 'System', 'newer firmware required: opens on System with the offer');
+
+    // When Airfrog requires the password, the page loads again and displays
+    // only the login card.
+    const loginCard = `[...document.querySelectorAll('section.card')].find(c => c.querySelector('h2')?.textContent === 'Log in')`;
+    const loginShown = `(c => c && !c.hidden)(${loginCard})`;
+    const logIn = (password) => `(i => { i.value = ${JSON.stringify(password)}; i.dispatchEvent(new Event('input'));
+        i.form.requestSubmit(); return true; })(document.querySelector('input[name=password]'))`;
+    const loginPage = `({ reloads: window.reloads, message: ${loginCard}.querySelector('.msg').textContent,
+        tabs: document.querySelector('nav.tabs').hidden, content: document.querySelector('.content').hidden,
+        host: document.querySelector('.bar .host').textContent, sub: document.querySelector('.bar .sub').textContent,
+        footer: document.querySelector('footer span').textContent })`;
+    const loginOnly = (s, message) => s.reloads === 1 && s.message === message && s.tabs && s.content
+        && s.host === '127.0.0.1' && s.sub === '' && s.footer === 'Airfrog';
+    // Changes the fake Airfrog's password to toad, as another connection would.
+    const changePassword = `(async () => { const { pbkdf2HmacSha256 } = await import('/js/sha256.js');
+        const f = window.fake;
+        f.key = pbkdf2HmacSha256(new TextEncoder().encode('toad'), f.salt, f.config.iterations);
+        f.closeAll(4003); return true; })()`;
+
+    const changed = await cdp.open(`${PAGE}?fallback=x&password=frog`);
+    await changed.until(loginShown, 15000);
+    await changed.eval(logIn('frog'));
+    await changed.until(ready, 15000);
+    await changed.eval(changePassword);
+    await changed.until(`window.reloads === 1 && ${loginShown}`, 15000);
+    const afterChange = await changed.eval(loginPage);
+    check(loginOnly(afterChange, CONNECTION.LOG_IN_AGAIN),
+        `password changed elsewhere: the page loads again with the login card alone (${JSON.stringify(afterChange)})`);
+    await changed.eval(logIn('toad'));
+    await changed.until(`${ready} && document.querySelector('.bar .host').textContent === 'airfrog.local'`, 15000);
+    check(/firmware v0\.2\.0/.test(await changed.eval(`document.querySelector('.bar .sub').textContent`)),
+        "logged in with the new password: the tabs and Airfrog's settings");
+
+    // Through AP mode after Airfrog joined its network. The page displays the
+    // AP mode notice and records that the connection closes when AP mode stops.
+    const onAp = await cdp.open(`${PAGE}?fallback=x&via=2&ap&password=frog`);
+    await onAp.until(loginShown, 15000);
+    await onAp.eval(logIn('frog'));
+    await onAp.until(`${ready} && !document.getElementById('ap-notice').hidden`, 15000);
+    await onAp.eval(changePassword);
+    await onAp.until(`window.reloads === 1 && ${loginShown}`, 15000);
+    const afterAp = await onAp.eval(loginPage);
+    check(loginOnly(afterAp, CONNECTION.LOG_IN_AGAIN),
+        `through AP mode: the password changed, not an incorrect password (${JSON.stringify(afterAp)})`);
+    check(!await onAp.eval(`window.fake.closes.includes(4002)`), "through AP mode: the old password isn't sent");
+
+    // The connection lost, then the password changed: the stored password fails.
+    const slept = await cdp.open(`${PAGE}?fallback=x&password=frog`);
+    await slept.until(loginShown, 15000);
+    await slept.eval(logIn('frog'));
+    await slept.until(ready, 15000);
+    await slept.eval(changePassword.replace('f.closeAll(4003)', 'f.closeAll(1006)'));
+    await slept.until(`window.reloads === 1 && ${loginShown}`, 15000);
+    const afterSleep = await slept.eval(loginPage);
+    check(loginOnly(afterSleep, CONNECTION.LOG_IN_AGAIN),
+        `connection lost, then the password changed: the password changed (${JSON.stringify(afterSleep)})`);
+    await slept.eval(logIn('newt'));
+    await slept.until(`${loginCard}.querySelector('.msg').textContent === ${JSON.stringify(ERRORS.LOGIN_FAILED())}`, 15000);
+    check(await slept.eval('window.reloads') === 1, 'a wrong password entered: Incorrect password., without loading again');
+
+    const first = await cdp.open(`${PAGE}?fallback=x&via=3&sta=0&ap&open&ssid=`);
+    await first.until(`(c => c && !c.hidden)(document.getElementById('first-setup'))`, 15000);
+    await first.eval(`(f => { for (const n of ['password', 'repeat']) { f.elements[n].value = 'Frog pond 1';
+        f.elements[n].dispatchEvent(new Event('input', { bubbles: true })); } f.requestSubmit(); return true; })(
+        document.querySelector('#first-setup form'))`);
+    await first.until(`window.reloads === 1 && ${loginShown}`, 15000);
+    const afterFirst = await first.eval(loginPage);
+    check(loginOnly(afterFirst, CONNECTION.PASSWORD_SAVED),
+        `after first setup: the page loads again with the login card alone (${JSON.stringify(afterFirst)})`);
 } catch (e) {
     failures++;
     process.stdout.write(`FAIL ${e.message}\n`);

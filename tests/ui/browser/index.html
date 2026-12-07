@@ -73,6 +73,24 @@ const fake = new FakeAirfrog({
         ({ image: await get(url), flags: 1 }))),
     modules: params.has('module') ? { [params.get('module')]: (data) => [...data].reverse() } : {},
 });
+// When the page loads again, the fake Airfrog keeps its password and interface,
+// as Airfrog does, and its records of the key SET_PASSWORD sent and of its close
+// codes. window.reloads counts the page's loads after the first.
+const KEPT = 'fake-airfrog';
+const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null');
+sessionStorage.removeItem(KEPT);
+if (kept) {
+    fake.key = kept.key && Uint8Array.from(kept.key);
+    fake.salt = Uint8Array.from(kept.salt);
+    fake.sentKey = kept.sentKey && Uint8Array.from(kept.sentKey);
+    fake.interface = kept.interface;
+    fake.closes.push(...kept.closes);
+    window.reloads = kept.reloads + 1;
+} else {
+    window.reloads = 0;
+}
+addEventListener('pagehide', () => sessionStorage.setItem(KEPT, JSON.stringify({ key: fake.key && [...fake.key],
+    salt: [...fake.salt], sentKey: fake.sentKey && [...fake.sentKey], interface: fake.interface, closes: fake.closes, reloads: window.reloads })));
 FakeWebSocket.hosts.set(location.host, fake);
 window.WebSocket = FakeWebSocket;
 window.fake = fake;
