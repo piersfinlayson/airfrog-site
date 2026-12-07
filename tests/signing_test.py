@@ -307,6 +307,18 @@ class ReleaseUi(unittest.TestCase):
         self.assertIsNone(release_ui.built_keys(ui + 'var RELEASE_KEYS2 = ["%s"];' % c), 'two lists')
         self.assertIsNone(release_ui.built_keys('var AIRFROG_MANIFEST = "x";'), 'no keys')
 
+    def test_check_existing(self):
+        release_ui = load_script('release-ui')
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, 'ui.js')
+            self.assertIsNone(release_ui.check_existing(target, b'new', False), 'nothing published')
+            with open(target, 'wb') as f:
+                f.write(b'old')
+            self.assertIsNone(release_ui.check_existing(target, b'old', False), 'the same file')
+            with self.assertRaises(SystemExit):
+                release_ui.check_existing(target, b'new', False)
+            self.assertIsNone(release_ui.check_existing(target, b'new', True), '--force')
+
     def test_ci_build_ui(self):
         path = os.path.join(ROOT, 'build', 'ui', 'ui.js')
         if not os.path.exists(path):
