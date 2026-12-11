@@ -1,12 +1,25 @@
 # Changelog
 
-## Unreleased
+## 2026-12-11
+
+- Buy page.
+
+## 2026-12-06
+
+- Hostname in use warning.
+
+## 2026-12-03
+
+- Reworded messages.
+
+## 2026-11-29
 
 - LED settings.
 - Airfrog v0.2.1 pin mapping.
+
+## 2026-11-27
+
 - Release keys, with a backup key.
-- Reworded messages.
-- Hostname in use warning.
 
 ## 2026-11-23
 

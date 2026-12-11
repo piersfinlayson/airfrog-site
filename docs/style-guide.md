@@ -445,8 +445,8 @@ page that has one.
 
 These rules cover airfrog.org's pages, which use `site.css`.
 - Every page is at most 1080 px wide.
-- The header is the Airfrog wordmark and the links Getting started and Airfrog
-  Web. It is `header.html`, which `js/site/header.js` loads.
+- The header is the Airfrog wordmark and the links Getting started, Airfrog
+  Web and Buy. It is `header.html`, which `js/site/header.js` loads.
 - Buttons are #0B76A0. Links are #0B76A0, or #4FB3DC in dark mode.
 - A heading is a noun, not a sentence. Every `h2` and `h3` has an `id`.
 - A table is full width with a blue header row. An empty cell is a dash.
