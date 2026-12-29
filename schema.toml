@@ -279,7 +279,8 @@ PIN_NAME_LEN = { value = 8, type = "usize", comment = "A pin field." }
 SERIAL_NUMBER_LEN = { value = 16, type = "usize", comment = "GET_HW_INFO's serial number." }
 IMAGE_MODEL_OFFSET = { value = 288, type = "usize", image = true, rust = false, comment = "The offset of a firmware image's model number, a u16 after esp_app_desc_t." }
 IMAGE_COMMIT_OFFSET = { value = 288, type = "usize", image = true, rust = false, comment = "The offset of a factory app image's commit, after esp_app_desc_t." }
-IMAGE_COMMIT_LEN = { value = 40, type = "usize", image = true, rust = false, comment = "The size of that commit, zero-padded ASCII." }
+IMAGE_COMMIT_LEN = { value = 40, type = "usize", image = true, rust = false, comment = "The size of an image's commit, zero-padded ASCII." }
+BOOTLOADER_COMMIT_OFFSET = { value = 112, type = "usize", image = true, rust = false, comment = "The offset of a bootloader image's commit, after esp_bootloader_desc_t." }
 FACTORY_PROJECT = { value = "airfrog-factory", type = "str", image = true, rust = false, comment = "The project name in a factory app image's app description." }
 SSID_MAX = { value = 32, type = "usize" }
 WIFI_PASSWORD_MIN = { value = 8, type = "usize" }
@@ -976,6 +977,7 @@ fields = [
     { name = "commit", type = "text" },
     { name = "factory_version", type = "bytes", size = 3 },
     { name = "factory_commit", type = "text" },
+    { name = "bootloader_commit", type = "text" },
 ]
 
 [layouts.WIFI_STA]

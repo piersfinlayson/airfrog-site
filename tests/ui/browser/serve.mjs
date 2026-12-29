@@ -17,9 +17,9 @@
 // latest release installed and ?fw=0.2.1 another firmware version. ?opener
 // stands in for onerom.org's window, with #bridge=https://onerom.org.
 // ?apip=ADDRESS and ?staip=ADDRESS set AP mode's and the network's address.
-// ?bootloader=2 reports the recovery bootloader, ?nofactory a factory app that
-// can't be read, and ?chip=CHIP&model=MODEL an Airfrog of GET_HW_INFO's chip and
-// model. ?stuck keeps One ROM as it is when it restarts. ?fwerror
+// ?bootloader=2 reports the recovery bootloader, ?bootcommit=COMMIT its commit,
+// ?nofactory a factory app that can't be read, and ?chip=CHIP&model=MODEL an
+// Airfrog of GET_HW_INFO's chip and model. ?stuck keeps One ROM as it is when it restarts. ?fwerror
 // serves the firmware manifest with an invalid signature, and ?fwinvalid
 // one with an empty list of releases. ?extensions=URL is the extensions
 // manifest, ?installed=URL,URL the extension images installed and ?module=NAME an

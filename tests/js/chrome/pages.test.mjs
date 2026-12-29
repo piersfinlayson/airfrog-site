@@ -350,6 +350,10 @@ try {
     for (const [query, expected, what] of [
         ['#system', 'Factory app|v0.2.0 (098ec77)|Bootloader|v1', 'the factory app and the bootloader'],
         ['?nofactory&bootloader=2#system', 'Factory app|Unknown|Bootloader|v2', 'a factory app Airfrog can\'t read'],
+        ['?bootloader=2&bootcommit=f68aae5#system', 'Factory app|v0.2.0 (098ec77)|Bootloader|v2 (f68aae5)',
+            'a bootloader with a commit'],
+        ['?bootloader=2&bootcommit=f68aae5&fallback=Reason.&tab=system',
+            'Factory app|v0.2.0 (098ec77)|Bootloader|v2 (f68aae5)', 'Airfrog\'s setup with a bootloader with a commit'],
         ['?fallback=Reason.&tab=system', 'Factory app|v0.2.0 (098ec77)|Bootloader|v1', 'Airfrog\'s setup'],
         ['?nofactory&fallback=Reason.&tab=system', 'Factory app|Unknown|Bootloader|v1',
             'Airfrog\'s setup with a factory app Airfrog can\'t read'],

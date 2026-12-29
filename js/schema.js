@@ -48,8 +48,10 @@ export const SERIAL_NUMBER_LEN = 16;
 export const IMAGE_MODEL_OFFSET = 288;
 /** The offset of a factory app image's commit, after esp_app_desc_t. */
 export const IMAGE_COMMIT_OFFSET = 288;
-/** The size of that commit, zero-padded ASCII. */
+/** The size of an image's commit, zero-padded ASCII. */
 export const IMAGE_COMMIT_LEN = 40;
+/** The offset of a bootloader image's commit, after esp_bootloader_desc_t. */
+export const BOOTLOADER_COMMIT_OFFSET = 112;
 /** The project name in a factory app image's app description. */
 export const FACTORY_PROJECT = 'airfrog-factory';
 export const SSID_MAX = 32;
@@ -1517,6 +1519,7 @@ function readFwInfo(r) {
     f.commit = r.text();
     f.factoryVersion = r.bytesOf(3);
     f.factoryCommit = r.text();
+    f.bootloaderCommit = r.text();
     return f;
 }
 
@@ -1531,6 +1534,7 @@ function writeFwInfo(w, f) {
     w.text(f.commit);
     w.bytesOf(f.factoryVersion, 3);
     w.text(f.factoryCommit);
+    w.text(f.bootloaderCommit);
 }
 
 /**

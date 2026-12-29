@@ -57,15 +57,16 @@ test('GET_HW_INFO', () => {
 test('GET_FW_INFO', () => {
     const sha = Array.from({ length: 32 }, (_, i) => i);
     const shaHex = sha.map(x => x.toString(16).padStart(2, '0')).join('');
-    const none = b(0, 2, 13, 0, 3, 0, 0, 0, 0, 0, 0, 0, ...sha, 0, 0, 0, 0, 0, 0, 0);
+    const none = b(0, 2, 13, 0, 3, 0, 0, 0, 0, 0, 0, 0, ...sha, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     assert.deepEqual(parseFwInfo(none), { version: '0.2.13', bootloader: 3, wamr: '0.0.0', sha256: shaHex, commit: '',
-        factoryVersion: '0.0.0', factoryCommit: '' });
+        factoryVersion: '0.0.0', factoryCommit: '', bootloaderCommit: '' });
     const full = b(0, 2, 13, 0, 3, 0, 0, 0, 2, 4, 5, 0, ...sha, 8, 0, ...ascii('1a2b3c4d'), 1, 2, 3, 7, 0,
-        ...ascii('098ec77'), 99);
+        ...ascii('098ec77'), 7, 0, ...ascii('f68aae5'), 99);
     assert.deepEqual(parseFwInfo(full), { version: '0.2.13', bootloader: 3, wamr: '2.4.5', sha256: shaHex,
-        commit: '1a2b3c4d', factoryVersion: '1.2.3', factoryCommit: '098ec77' });
+        commit: '1a2b3c4d', factoryVersion: '1.2.3', factoryCommit: '098ec77',
+        bootloaderCommit: 'f68aae5' });
     assert.throws(() => parseFwInfo(b(0, 2, 13)), (e) => /3-byte GET_FW_INFO response/.test(e.detail));
-    assert.throws(() => parseFwInfo(none.slice(0, -1)), (e) => /50-byte GET_FW_INFO response/.test(e.detail),
+    assert.throws(() => parseFwInfo(none.slice(0, -1)), (e) => /52-byte GET_FW_INFO response/.test(e.detail),
         'a factory commit length a byte short');
 });
 

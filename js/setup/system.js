@@ -62,6 +62,11 @@ function factoryText(fw) {
     return fw.factoryVersion === '0.0.0' ? VALUES.UNKNOWN : versionText(fw.factoryVersion, fw.factoryCommit);
 }
 
+/** The bootloader's version and commit, or Unknown when Airfrog can't read it. */
+function bootloaderText(fw) {
+    return fw.bootloader ? versionText(String(fw.bootloader), fw.bootloaderCommit) : VALUES.UNKNOWN;
+}
+
 export class FirmwareView {
     /** @param {object|null} result - an update's result, kept while the page reloaded */
     constructor(setup, result) {
@@ -138,8 +143,7 @@ export class FirmwareView {
         this.rows.values.version.replaceChildren(versionText(s.fw.version, s.fw.commit),
             note ? h('div', { class: 'note' }, note) : '');
         this.rows.values.factory.textContent = factoryText(s.fw);
-        this.rows.values.bootloader.textContent =
-            s.fw.bootloader ? versionText(String(s.fw.bootloader)) : VALUES.UNKNOWN;
+        this.rows.values.bootloader.textContent = bootloaderText(s.fw);
         this.offerRow.hidden = !offer;
         if (offer) {
             this.offerButton.textContent = UPDATE.UPDATE_TO(versionText(offer.version, offer.commit));
