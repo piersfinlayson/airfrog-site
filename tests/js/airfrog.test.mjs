@@ -420,7 +420,13 @@ check(new AirfrogError('NOT_OFFERED').message === ERRORS.NOT_OFFERED(null)
     // entry with TAB, state stopped, reason crashed, and its image header.
     const header = Buffer.concat([Buffer.from('AFXI'), Buffer.from([1, 0, 0, 0, 2, 4, 5, 0]),
         Buffer.from([40, 0, 0, 0, 10, 0, 0, 0, 50, 0, 0, 0, 0, 1, 0, 0]), Buffer.from([8, 0]), Buffer.from('watchdog')]);
-    const extensions = Buffer.concat([Buffer.from([1, 0, 1, 0, 2, 0, 2, 0]), header]);
+    // A list entry or an embedded structure: its bytes after their 2-byte length.
+    const sized = (...parts) => {
+        const b = Buffer.concat(parts.map(p => Buffer.from(p)));
+        return Buffer.concat([Buffer.from([b.length, 0]), b]);
+    };
+    const state = [1, 0, 2, 0, 2, 0];
+    const extensions = Buffer.concat([Buffer.from([1, 0]), sized(state, sized(header))]);
     const { fake, host } = serve({ extensions, metadata: Buffer.from('{"name":"watchdog"}') });
     const live = await Airfrog.connect(host);
     const fields = () => new Uint8Array(fake.received.at(-1).payload.subarray(2));
@@ -430,6 +436,20 @@ check(new AirfrogError('NOT_OFFERED').message === ERRORS.NOT_OFFERED(null)
     check(command() === schema.Command.GET_EXTENSIONS && JSON.stringify(list) === JSON.stringify([{ name: 'watchdog',
         flags: ExtensionFlag.TAB, wasmState: 2, wasmReason: 2, model: 1, wamr: '2.4.5' }]),
     'getExtensions() decodes the entries');
+
+    fake.config.extensions = Buffer.concat([Buffer.from([2, 0]), sized(state, sized(header, 'new'), 'new'),
+        sized(state, sized(header))]);
+    check((await live.getExtensions()).map(x => x.name).join() === 'watchdog,watchdog',
+        "getExtensions() skips bytes after an entry's and a header's fields");
+
+    // A second entry follows each short one, so its bytes are there to read.
+    for (const short of [sized(state, sized(header).subarray(0, -1)), sized(state, sized(header.subarray(0, -1)))]) {
+        const bad = serve({ extensions: Buffer.concat([Buffer.from([2, 0]), short, sized(state, sized(header))]) });
+        const other = await Airfrog.connect(bad.host);
+        const failed = await rejects(other.getExtensions());
+        check(failed.code === 'INVALID_MESSAGE', 'getExtensions() fails on a short entry or header');
+        other.close();
+    }
 
     fake.received = [];
     const image = Uint8Array.from({ length: 9000 }, (_, i) => i & 0xff);
@@ -472,9 +492,16 @@ check(new AirfrogError('NOT_OFFERED').message === ERRORS.NOT_OFFERED(null)
     check(notJson.code === 'INVALID_MESSAGE' && !live.isClosed(),
         "metadata that isn't JSON fails with INVALID_MESSAGE and the connection stays open");
     await live.setExtensions([{ name: 'b', flags: ExtensionFlag.TAB }, { name: 'aa', flags: 0 }]);
+    const b = [1, 0, 0, 0, 1, 0, 0x62];
+    const aa = [0, 0, 0, 0, 2, 0, 0x61, 0x61];
     check(command() === schema.Command.SET_EXTENSIONS
-        && Buffer.from(fields()).equals(Buffer.from([2, 0, 1, 0, 0, 0, 1, 0, 0x62, 0, 0, 0, 0, 2, 0, 0x61, 0x61])),
-        'SET_EXTENSIONS: count, then flags, reserved and name per entry');
+        && Buffer.from(fields()).equals(Buffer.concat([Buffer.from([2, 0]), sized(b), sized(aa)])),
+        'SET_EXTENSIONS: count, then a length, flags, reserved and name per entry');
+    const names = (p) => schema.decodeSetExtensions(new Uint8Array(p))?.entries.map(e => e.name).join();
+    check(names(Buffer.concat([Buffer.from([2, 0]), sized(b, 'new'), sized(aa)])) === 'b,aa',
+        "decodeSetExtensions() skips bytes after an entry's fields");
+    check(names(Buffer.concat([Buffer.from([2, 0]), sized(b.slice(0, -1)), sized(aa)])) === undefined,
+        'decodeSetExtensions() returns null for a short entry');
 
     // EXT_CMD and EXT_NOTIFY
     const watchdog = live.extension('watchdog');

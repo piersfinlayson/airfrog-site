@@ -349,7 +349,7 @@ try {
     const mount = `(async () => { const { FakeAirfrog, pipe } = await import('/tests/commissioning/fake-airfrog.mjs');
       const setup = await import('/__release/setup.js');
       const [client, airfrog] = pipe();
-      new FakeAirfrog(airfrog, { joinAfter: Infinity, noSha256: true, saved: { hostname: 'bench', wifi: { mode: 0, ssid: 'bench-net',
+      new FakeAirfrog(airfrog, { joinAfter: Infinity, noSha256: true, noBoards: true, saved: { hostname: 'bench', wifi: { mode: 0, ssid: 'bench-net',
         password: 'wifi-secret', ipv4: new Uint8Array(16) } } });
       // The release's module is from before the serial names, so its exports are the J2 ones.
       const j2 = new setup.J2(client);

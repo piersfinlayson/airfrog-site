@@ -70,6 +70,11 @@ and firmware build read it from this site. `ci/schema.py` generates from it:
   differs from the schema. `check v2 DIR` also fails when
   `docs/websocket-protocol.md`'s tables differ from it. `tests/js/run.sh` checks this site and
   airfrog-v2's `ci/test.sh` checks airfrog-v2.
+- Both checks also fail when the schema differs from `awp-released.json`,
+  other than by new fields at the end of a message and new values with a
+  higher `REVISION`.
+  `ci/release-firmware.py` writes that file when it adds a release of
+  Airfrog's firmware.
 - `ci/schema.py check names PATH...` fails when a file contains the name of
   a model that isn't released after "airfrog" and a hyphen, underscore or
   space. `tests/js/run.sh`, `ci/test-ui.sh`,

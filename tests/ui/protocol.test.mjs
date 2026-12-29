@@ -24,13 +24,20 @@ test('command IDs', () => {
         29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]);
 });
 
+/** A list entry or a text: its bytes after their 2-byte length. */
+const sized = (...bytes) => [bytes.length, 0, ...bytes];
+
 test('GET_BOARDS', () => {
-    const text = (t) => [t.length, 0, ...new TextEncoder().encode(t)];
-    assert.deepEqual(parseBoards(b(2, 0, 1, 0, 0, 0, ...text('Pico'), ...text(''),
-        4, 1, 0, 0, ...text('One ROM'), ...text('fire-24-f'))),
-    [{ board: 1, target: 'Pico', name: '' }, { board: 0x104, target: 'One ROM', name: 'fire-24-f' }]);
+    const text = (t) => sized(...ascii(t));
+    const pico = [1, 0, 0, 0, ...text('Pico'), ...text('')];
+    const oneRom = [4, 1, 0, 0, ...text('One ROM'), ...text('fire-24-f')];
+    const boards = [{ board: 1, target: 'Pico', name: '' }, { board: 0x104, target: 'One ROM', name: 'fire-24-f' }];
+    assert.deepEqual(parseBoards(b(2, 0, ...sized(...pico), ...sized(...oneRom))), boards);
+    assert.deepEqual(parseBoards(b(2, 0, ...sized(...pico, 1, 2, 3), ...sized(...oneRom))), boards,
+        "bytes after an entry's fields are skipped");
+    assert.throws(() => parseBoards(b(2, 0, ...sized(...pico.slice(0, -1)), ...sized(...oneRom))), FieldError, 'a short entry');
     assert.deepEqual(parseBoards(b(0, 0)), []);
-    assert.throws(() => parseBoards(b(1, 0, 1, 0, 0, 0)), FieldError);
+    assert.throws(() => parseBoards(b(1, 0, 8, 0, 1, 0, 0, 0)), FieldError);
 });
 
 test('GET_HW_INFO', () => {
@@ -106,9 +113,16 @@ test('WIFI_SCAN', () => {
     assert.deepEqual([...encodeWifiScan(true)], [1, 0]);
     assert.deepEqual([...encodeWifiScan(false)], [0, 0]);
     assert.deepEqual(parseWifiScan(b(1, 0, 0, 0)), { state: 1, networks: [] });
-    const p = b(2, 0, 2, 0, 0xd8, 1, 6, 0, 4, 0, ...ascii('home'), 0xb0, 2, 11, 0, 2, 0, ...ascii('ab'));
-    assert.deepEqual(parseWifiScan(p), { state: 2, networks: [
-        { rssi: -40, security: 1, channel: 6, ssid: 'home' }, { rssi: -80, security: 2, channel: 11, ssid: 'ab' }] });
+    const home = [0xd8, 1, 6, 0, ...sized(...ascii('home'))];
+    const ab = [0xb0, 2, 11, 0, ...sized(...ascii('ab'))];
+    const found = { state: 2, networks: [
+        { rssi: -40, security: 1, channel: 6, ssid: 'home' }, { rssi: -80, security: 2, channel: 11, ssid: 'ab' }] };
+    const p = b(2, 0, 2, 0, ...sized(...home), ...sized(...ab));
+    assert.deepEqual(parseWifiScan(p), found);
+    assert.deepEqual(parseWifiScan(b(2, 0, 2, 0, ...sized(...home, 9), ...sized(...ab))), found,
+        "bytes after an entry's fields are skipped");
+    assert.throws(() => parseWifiScan(b(2, 0, 2, 0, ...sized(...home.slice(0, -1)), ...sized(...ab))),
+        (e) => /WIFI_SCAN/.test(e.detail), 'a short entry');
     assert.throws(() => parseWifiScan(p.subarray(0, 12)), (e) => /WIFI_SCAN/.test(e.detail));
 });
 

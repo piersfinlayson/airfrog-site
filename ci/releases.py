@@ -5,12 +5,15 @@ import json
 import os
 import re
 
-from schema import load, support_firmware
+from schema import RELEASED, check_released, load, support_firmware, write_released
 from signing import MANIFEST_VERSION, entry, fail, previous, read, read_signed_file, release_signed, sign
 from urls import path, url
 
 VERSION = re.compile(r'\d+\.\d+\.\d+')
 SCHEMA = load()
+# Where a release of Airfrog's firmware records AWP's formats. None records
+# nothing.
+RELEASED_FORMATS = RELEASED
 # Each released model's Airfrog firmware's key in the firmware manifest, and
 # the model's key.
 AIRFROG_FIRMWARE = {'airfrog-' + v['key']: v['key'] for v in SCHEMA.released()}

@@ -2,8 +2,8 @@
 #
 # Run the tests of js/ with the Node.js pinned in ci/node-version, and
 # ci/urls.py's and ci/schema.py's checks of this site, its names check
-# included, tests/models_test.py, tests/signing_test.py and tests/dev_test.py,
-# with the Python pinned in ci/python-version.
+# included, tests/models_test.py, tests/schema_test.py, tests/signing_test.py
+# and tests/dev_test.py, with the Python pinned in ci/python-version.
 #
 # Usage: tests/js/run.sh
 #
@@ -19,6 +19,7 @@ PYTHON="$("${ROOT}/ci/install-python.sh")/python3"
 "${PYTHON}" ci/schema.py check site
 "${PYTHON}" ci/schema.py check names .
 "${PYTHON}" tests/models_test.py
+"${PYTHON}" tests/schema_test.py
 "${PYTHON}" tests/signing_test.py
 "${PYTHON}" tests/dev_test.py
 node tests/js/airfrog.test.mjs

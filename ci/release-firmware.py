@@ -22,6 +22,11 @@ Airfrog's signing server sign the manifest, checks the signature and writes
 the manifest and its signature file. The latest release isn't changed.
 ci/promote-firmware.py changes it. urls.toml defines the names in capitals.
 
+A release of Airfrog's firmware also writes schema.toml's AWP formats to
+awp-released.json. It fails when schema.toml differs from the formats there,
+other than by new fields at the end of a message and new values with a higher
+REVISION.
+
 Usage: python3 ci/release-firmware.py --images DIR --signer URL --firmware NAME --version VERSION
   --images    the images.airfrog.org directory, for example ../images.airfrog.org
   --signer    the signing server, for example https://HOST:8444
@@ -41,7 +46,8 @@ import json
 import os
 
 from releases import (
-    AIRFROG_FIRMWARE, SCHEMA, add_arguments, add_release, firmware_type, load_manifest, write_manifest,
+    AIRFROG_FIRMWARE, RELEASED_FORMATS, SCHEMA, add_arguments, add_release, check_released, firmware_type,
+    load_manifest, write_manifest, write_released,
 )
 from signing import entry, fail, release_signed
 from urls import path, url
@@ -116,6 +122,11 @@ def main():
     args = p.parse_args()
 
     kind = firmware_type(args.firmware)
+    record = RELEASED_FORMATS if kind == 'firmware' else None
+    if record:
+        problems = check_released(SCHEMA, record)
+        if problems:
+            fail('schema.toml differs from the released formats in %s: %s' % (record, '. '.join(problems)))
     if kind == 'firmware':
         if args.commit:
             fail('--commit is for support firmware. Airfrog firmware\'s commit is in commission.json.')
@@ -130,6 +141,8 @@ def main():
     firmware = manifest['firmware']
     firmware[args.firmware] = add_release(firmware.get(args.firmware, []), release)
     key = write_manifest(args.images, manifest, args.signer, args.cacert)
+    if record:
+        write_released(SCHEMA, record)
     print('%s release %s added to the %s manifest, signed by %s' % (args.firmware, args.version, kind, key.hex()))
 
 

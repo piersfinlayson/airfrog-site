@@ -135,6 +135,9 @@ class DevTest(unittest.TestCase):
         self.site = os.path.join(self.dir, 'airfrog-site')
         shutil.copytree(ROOT, self.site, ignore=shutil.ignore_patterns('build', '__pycache__', '.git'))
         os.makedirs(os.path.join(self.site, 'build'))
+        # A developer release doesn't write it, which test_serve checks.
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(self.site, 'awp-released.json'))
         pin = text(os.path.join(ROOT, 'ci', 'python-version')).strip()
         os.symlink(os.path.join(ROOT, 'build', 'python-' + pin), os.path.join(self.site, 'build', 'python-' + pin))
         self.write(os.path.join(self.site, 'ci', 'build-ui.sh'), BUILD_UI)
@@ -345,6 +348,7 @@ class DevTest(unittest.TestCase):
 
         firmware = self.signed_manifest(key, port, top['firmware_manifest']['url'][len(base):])
         self.assertEqual(firmware['latest'], {'airfrog-mini': '0.2.0'})
+        self.assertFalse(os.path.exists(self.path('awp-released.json')))
         release = firmware['firmware']['airfrog-mini'][0]
         data = self.get(port, release['image']['url'][len(base):])
         self.assertEqual(entry(data), {k: release['image'][k] for k in ('size', 'sha256')})

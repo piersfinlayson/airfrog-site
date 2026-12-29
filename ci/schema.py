@@ -14,6 +14,10 @@ Usage: python3 ci/schema.py [--test] COMMAND
                   produces, or DIR's docs/websocket-protocol.md's tables,
                   or the recovery tables and values in
                   docs/recovery-protocol.md, differ from the schema
+                  Both checks also fail when schema.toml differs from the
+                  released formats in awp-released.json, other than by new
+                  fields at the end of a message and new values with a higher
+                  REVISION.
   check names PATH...
                   fails when a file in PATH, a file or a directory, contains
                   an unreleased model's name in any case after "airfrog"
@@ -44,6 +48,9 @@ import urls
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA = os.path.join(ROOT, 'schema.toml')
 TEST_MODELS = os.path.join(ROOT, 'tests', 'fixtures', 'models.toml')
+# The formats of the last release of Airfrog's firmware, which
+# ci/release-firmware.py writes.
+RELEASED = os.path.join(ROOT, 'awp-released.json')
 
 SITE_FILES = {
     'js/schema.js': lambda s: js_schema(s),
@@ -65,7 +72,22 @@ V2_FILES = {
 SKIPPED_DIRS = {'build', 'node_modules', 'target', 'managed_components', '.git'}
 
 SCALARS = {'u8': 1, 'i8': 1, 'u16': 2, 'u32': 4, 'u64': 8}
+# The field types that have a length of their own.
+OWN_LENGTH = ('text', 'variable', 'layout')
 FIXED = set(SCALARS) | {'bytes', 'padded', 'reserved'}
+# The entries a list can have, apart from a layout.
+LIST_ENTRIES = ('text', 'u16', 'u32')
+# The fields that run to the end of the message: a container of other layouts,
+# or a field websocket-protocol.md's Versioning lists.
+RUNS_TO_END = {
+    'HEADER.payload', 'AIRFROG_CMD.fields', 'TARGET_CMD.fields', 'ERROR.detail',
+    'OTA_WRITE.data',  # EXT_WRITE too
+    'EXTENSION_METADATA.metadata',
+    'SWD_WRITE.data',
+    'PICOBOOT.out_data', 'PICOBOOT_RESPONSE.in_data',
+    'RBCP.frame', 'RBCP_RESPONSE.data',
+    'EXT_CMD.data',  # EXT_NOTIFY too
+}
 PLACEHOLDER = re.compile(r'\{([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\}')
 
 
@@ -175,6 +197,7 @@ class Layout:
         self.comment = table.get('comment')
         self.doc = table.get('doc')
         self.doc_table = table.get('doc_table', 1)
+        self.also_doc = table.get('also_doc')
         self.prefix = table.get('prefix', name)
         self.fields = [Field(self, f) for f in table['fields']]
         offset = 0
@@ -273,8 +296,12 @@ class Schema:
                 if f.type == 'list':
                     if f.count not in names:
                         raise SchemaError('%s.%s counts with a field before it' % (layout.name, f.name))
-                    if f.entry not in self.layouts and f.entry not in ('text', 'u16', 'u32'):
-                        raise SchemaError('%s.%s has the entry %s' % (layout.name, f.name, f.entry))
+                    if f.entry not in self.layouts and f.entry not in LIST_ENTRIES:
+                        raise SchemaError('%s.%s\'s entries have neither a fixed size nor a length'
+                                          % (layout.name, f.name))
+                if f.type == 'rest' and '%s.%s' % (layout.name, f.name) not in RUNS_TO_END:
+                    raise SchemaError('%s.%s runs to the end of the message and isn\'t in RUNS_TO_END'
+                                      % (layout.name, f.name))
                 if f.name:
                     names.add(f.name)
         types = [e.type for e in self.all_enums()] + [self.operation_type]
@@ -1119,6 +1146,14 @@ class FieldReader {
         return this.bytesOf(this.left());
     }
 
+    /** A 2-byte length, then that many bytes, which read reads. Bytes it doesn't read are skipped. */
+    sized(read) {
+        const r = new FieldReader(this.bytesOf(this.u16()));
+        const out = read(r);
+        this.short ||= r.short;
+        return out;
+    }
+
     list(count, read) {
         const out = [];
         for (let i = 0; i < count && !this.short; i++) {
@@ -1195,6 +1230,15 @@ class FieldWriter {
         this.parts.push(b ?? new Uint8Array(0));
     }
 
+    /** A 2-byte length, then what write writes. */
+    sized(write) {
+        const w = new FieldWriter();
+        write(w);
+        const b = w.bytes();
+        this.u16(b.length);
+        this.parts.push(b);
+    }
+
     bytes() {
         const out = new Uint8Array(this.parts.reduce((n, p) => n + p.length, 0));
         let at = 0;
@@ -1206,6 +1250,12 @@ class FieldWriter {
     }
 }
 '''
+
+
+def sized_entries(s, f):
+    """Whether a list's entries are each written with a 2-byte length: the
+    entries of a layout without a fixed size."""
+    return f.entry in s.layouts and s.layouts[f.entry].variable
 
 
 def js_read(s, f):
@@ -1220,12 +1270,17 @@ def js_read(s, f):
     if f.type == 'rest':
         return 'r.rest()'
     if f.type == 'layout':
-        return 'read%s(r)' % camel(f.entry)
+        return 'r.sized(read%s)' % camel(f.entry)
     if f.type == 'variable':
         entry = s.layouts[f.entry]
         return 'r.variable(%d, () => read%s(r))' % (entry.fixed_len, camel(entry.name))
     if f.type == 'list':
-        item = 'r.%s()' % f.entry if f.entry in ('text', 'u16', 'u32') else 'read%s(r)' % camel(f.entry)
+        if f.entry in LIST_ENTRIES:
+            item = 'r.%s()' % f.entry
+        elif sized_entries(s, f):
+            item = 'r.sized(read%s)' % camel(f.entry)
+        else:
+            item = 'read%s(r)' % camel(f.entry)
         return 'r.list(f.%s, () => %s)' % (lower_camel(f.count), item)
     raise SchemaError(f.type)
 
@@ -1253,14 +1308,16 @@ def js_write(s, layout, f):
     if f.type == 'rest':
         return ['w.raw(%s);' % v]
     if f.type == 'layout':
-        return ['write%s(w, %s ?? {});' % (camel(f.entry), v)]
+        return ['w.sized((x) => write%s(x, %s ?? {}));' % (camel(f.entry), v)]
     if f.type == 'variable':
         entry = s.layouts[f.entry]
         return ['w.u16((%s ?? []).length * %d);' % (v, entry.fixed_len),
                 'for (const e of %s ?? []) {' % v, '    write%s(w, e);' % camel(entry.name), '}']
     if f.type == 'list':
-        if f.entry in ('text', 'u16', 'u32'):
+        if f.entry in LIST_ENTRIES:
             item = 'w.%s(e);' % f.entry
+        elif sized_entries(s, f):
+            item = 'w.sized((x) => write%s(x, e));' % camel(f.entry)
         else:
             item = 'write%s(w, e);' % camel(f.entry)
         return ['for (const e of %s ?? []) {' % v, '    %s' % item, '}']
@@ -1521,7 +1578,7 @@ def spec_field(s, f):
     offset = str(f.layout.fixed_len) if f is first else '' if f.offset is None else str(f.offset)
     if f.type in FIXED:
         size = str(f.size_value)
-    elif f.type in ('text', 'variable', 'layout'):
+    elif f.type in OWN_LENGTH:
         size = 'variable'
     elif f.type == 'rest':
         size = 'rest'
@@ -1530,7 +1587,7 @@ def spec_field(s, f):
     elif f.entry in s.layouts and not s.layouts[f.entry].variable:
         size = '%d each' % s.layouts[f.entry].fixed_len
     else:
-        size = 'variable'
+        size = 'list'
     return offset, size, '' if f.type == 'reserved' else f.name
 
 
@@ -1585,19 +1642,122 @@ def check_spec(s, path):
     schema_ops = {(svc, op): v for svc, t in s.services.items() for op, v in t.get('operations', {}).items()}
     compare('Operation', {'%s %s' % k: v for k, v in ops.items()}, {'%s %s' % k: v for k, v in schema_ops.items()})
 
+    tables = {}  # The layout of each layout table, by id(rows)
     for layout in s.layouts.values():
-        doc = layout.doc
-        if doc is False:
+        if layout.doc is False:
             continue
-        if doc is None:
+        if layout.doc is None:
             problems.append('layout %s has no doc' % layout.name)
             continue
-        rows = spec_table(sections, doc, OFFSET_TABLES, problems, layout.doc_table)
-        spec = [tuple(r[:3]) for r in rows]
-        schema = [spec_field(s, f) for f in layout.fields]
-        if spec != schema:
-            problems.append('%s table %d differs from layout %s: %s against %s'
-                            % (doc, layout.doc_table, layout.name, spec, schema))
+        docs = [(layout.doc, layout.doc_table)]
+        if layout.also_doc:
+            docs.append((layout.also_doc, 1))
+        for doc, table in docs:
+            rows = spec_table(sections, doc, OFFSET_TABLES, problems, table)
+            tables[id(rows)] = layout
+            for f in layout.fields:
+                if f.type == 'layout' and any(r[2] == f.name and r[1] != 'variable' for r in rows):
+                    problems.append('%s: %s is an embedded structure without a length' % (doc, f.name))
+            spec = [tuple(r[:3]) for r in rows]
+            schema = [spec_field(s, f) for f in layout.fields]
+            if spec != schema:
+                problems.append('%s table %d differs from layout %s: %s against %s'
+                                % (doc, table, layout.name, spec, schema))
+    for heading, found in sections.items():
+        for header, rows in found:
+            if 'Size' not in header:
+                continue
+            layout = tables.get(id(rows))
+            sized = {f.name for f in layout.fields if f.type in OWN_LENGTH} if layout else set()
+            for r in rows:
+                if r[header.index('Size')] == 'variable' and r[header.index('Field')] not in sized:
+                    problems.append('%s: %s is variable without a length of its own'
+                                    % (heading, r[header.index('Field')]))
+    return problems
+
+
+# --------------------------------------------------------------------------
+# Released formats
+# --------------------------------------------------------------------------
+
+# What check_released() calls an enum's values, where its key isn't enough.
+ENUM_NAMES = {'type': 'message type', 'error': 'error code', 'close': 'close code'}
+
+
+def wire_field(f):
+    """What a client relies on in a field."""
+    out = {'type': f.type}
+    if f.name:
+        out['name'] = f.name
+    if f.type in FIXED:
+        out['size'] = f.size_value
+    if f.entry:
+        out['entry'] = f.entry
+    if f.count:
+        out['count'] = f.count
+    if f.optional:
+        out['optional'] = True
+    return out
+
+
+def wire_formats(s):
+    """The revision, the numbers and the layouts of AWP."""
+    return {
+        'revision': s.constants['REVISION']['value'],
+        'enums': {key: {v['name']: v['value'] for v in s.enum(key).values} for key in s.data['enums']},
+        'services': {name: v['value'] for name, v in s.services.items()},
+        'operations': dict(s.operations),
+        'layouts': {name: [wire_field(f) for f in layout.fields] for name, layout in s.layouts.items()},
+    }
+
+
+def write_released(s, path):
+    with open(path, 'w') as f:
+        json.dump(wire_formats(s), f, indent=2)
+        f.write('\n')
+
+
+def check_released(s, path):
+    """Where the schema differs from the released formats at path, other than
+    by new fields at the end of a message and new values with a higher
+    revision. No file is no release."""
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        released = json.load(f)
+    now = wire_formats(s)
+    problems = []
+    kinds = [(ENUM_NAMES.get(key, key), values, now['enums'].get(key, {})) for key, values in released['enums'].items()]
+    kinds += [('service', released['services'], now['services']),
+              ('operation', released['operations'], now['operations'])]
+    raised = now['revision'] > released['revision']
+    for what, values, current in kinds:
+        for name, value in values.items():
+            if current.get(name) != value:
+                problems.append('%s %s was released as %d and is %s' % (what, name, value, current.get(name, 'gone')))
+        if not raised:
+            problems += ['%s %s is new without a higher REVISION' % (what, name) for name in current if name not in values]
+    # The released layouts that are a list's entries of a fixed size.
+    entries = {f['entry'] for fields in released['layouts'].values() for f in fields
+               if f['type'] in ('list', 'variable') and f['entry'] in released['layouts']}
+    fixed = {name for name in entries if all(f['type'] in FIXED for f in released['layouts'][name])}
+    for name, fields in released['layouts'].items():
+        current = now['layouts'].get(name)
+        if current == fields:
+            continue
+        if current is None:
+            problem = 'was released and isn\'t in the schema'
+        elif current[:len(fields)] != fields:
+            problem = 'has a released field changed'
+        elif name in fixed:
+            problem = 'was released as a fixed-size entry, which can\'t change'
+        elif fields[-1]['type'] == 'rest':
+            problem = 'runs to the end of the message, so it can\'t gain fields'
+        elif not raised:
+            problem = 'has new fields without a higher REVISION'
+        else:
+            continue
+        problems.append('layout %s %s' % (name, problem))
     return problems
 
 
@@ -1767,8 +1927,10 @@ def main(argv):
     for path in stale:
         print('%s differs from schema.toml. Use ci/schema.py write.' % path, file=sys.stderr)
     problems = []
+    if argv[0] == 'check':
+        problems = ['%s: %s' % (os.path.basename(RELEASED), p) for p in check_released(s, RELEASED)]
     if argv[0] == 'check' and argv[1] == 'v2':
-        problems = ['%s: %s' % (SPEC, p) for p in check_spec(s, os.path.join(directory, SPEC))]
+        problems += ['%s: %s' % (SPEC, p) for p in check_spec(s, os.path.join(directory, SPEC))]
         problems += check_recovery(s, directory)
     for problem in problems:
         print(problem, file=sys.stderr)

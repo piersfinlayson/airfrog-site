@@ -891,6 +891,14 @@ class FieldReader {
         return this.bytesOf(this.left());
     }
 
+    /** A 2-byte length, then that many bytes, which read reads. Bytes it doesn't read are skipped. */
+    sized(read) {
+        const r = new FieldReader(this.bytesOf(this.u16()));
+        const out = read(r);
+        this.short ||= r.short;
+        return out;
+    }
+
     list(count, read) {
         const out = [];
         for (let i = 0; i < count && !this.short; i++) {
@@ -965,6 +973,15 @@ class FieldWriter {
 
     raw(b) {
         this.parts.push(b ?? new Uint8Array(0));
+    }
+
+    /** A 2-byte length, then what write writes. */
+    sized(write) {
+        const w = new FieldWriter();
+        write(w);
+        const b = w.bytes();
+        this.u16(b.length);
+        this.parts.push(b);
     }
 
     bytes() {
@@ -2072,14 +2089,14 @@ export function encodePinMapEntry(f) {
 function readBoards(r) {
     const f = {};
     f.count = r.u16();
-    f.entries = r.list(f.count, () => readBoardEntry(r));
+    f.entries = r.list(f.count, () => r.sized(readBoardEntry));
     return f;
 }
 
 function writeBoards(w, f) {
     w.u16(f.count ?? (f.entries ?? []).length);
     for (const e of f.entries ?? []) {
-        writeBoardEntry(w, e);
+        w.sized((x) => writeBoardEntry(x, e));
     }
 }
 
@@ -2488,7 +2505,7 @@ function readScan(r) {
     const f = {};
     f.state = r.u16();
     f.count = r.u16();
-    f.networks = r.list(f.count, () => readNetwork(r));
+    f.networks = r.list(f.count, () => r.sized(readNetwork));
     return f;
 }
 
@@ -2496,7 +2513,7 @@ function writeScan(w, f) {
     w.u16(f.state);
     w.u16(f.count ?? (f.networks ?? []).length);
     for (const e of f.networks ?? []) {
-        writeNetwork(w, e);
+        w.sized((x) => writeNetwork(x, e));
     }
 }
 
@@ -2655,14 +2672,14 @@ export function encodeExtImage(f) {
 function readExtensions(r) {
     const f = {};
     f.count = r.u16();
-    f.entries = r.list(f.count, () => readExtensionEntry(r));
+    f.entries = r.list(f.count, () => r.sized(readExtensionEntry));
     return f;
 }
 
 function writeExtensions(w, f) {
     w.u16(f.count ?? (f.entries ?? []).length);
     for (const e of f.entries ?? []) {
-        writeExtensionEntry(w, e);
+        w.sized((x) => writeExtensionEntry(x, e));
     }
 }
 
@@ -2694,7 +2711,7 @@ function readExtensionEntry(r) {
     f.flags = r.u16();
     f.wasmState = r.u16();
     f.wasmReason = r.u16();
-    f.header = readExtImage(r);
+    f.header = r.sized(readExtImage);
     return f;
 }
 
@@ -2702,7 +2719,7 @@ function writeExtensionEntry(w, f) {
     w.u16(f.flags);
     w.u16(f.wasmState);
     w.u16(f.wasmReason);
-    writeExtImage(w, f.header ?? {});
+    w.sized((x) => writeExtImage(x, f.header ?? {}));
 }
 
 /**
@@ -2805,14 +2822,14 @@ export function encodeExtensionName(f) {
 function readSetExtensions(r) {
     const f = {};
     f.count = r.u16();
-    f.entries = r.list(f.count, () => readSetExtensionsEntry(r));
+    f.entries = r.list(f.count, () => r.sized(readSetExtensionsEntry));
     return f;
 }
 
 function writeSetExtensions(w, f) {
     w.u16(f.count ?? (f.entries ?? []).length);
     for (const e of f.entries ?? []) {
-        writeSetExtensionsEntry(w, e);
+        w.sized((x) => writeSetExtensionsEntry(x, e));
     }
 }
 

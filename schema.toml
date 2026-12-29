@@ -107,7 +107,7 @@
 #
 # `doc` is the spec's heading above the layout's table, and `doc_table` the
 # table's number under it, 1 by default. `doc = false` for a layout without a
-# table.
+# table. `also_doc` is a second heading whose first table is the same layout's.
 #
 # Field types:
 #   u8, i8, u16, u32, u64
@@ -115,11 +115,15 @@
 #   padded    - ASCII text padded with zero bytes to `size` bytes
 #   reserved  - `size` bytes sent as 0
 #   text      - a 2-byte length, then that many bytes of UTF-8
-#   layout    - the `entry` layout
+#   layout    - a 2-byte length, then that many bytes of the `entry` layout
 #   variable  - a 2-byte length, then that many bytes of `entry` layouts
 #   list      - `count` entries, where `count` is an earlier field. Each entry
-#               is the `entry` layout, or a `text`, `u16` or `u32` field.
-#   rest      - bytes to the end of the message
+#               is the `entry` layout, or a `text`, `u16` or `u32` field. An
+#               entry layout without a fixed size has a 2-byte length before
+#               it.
+#   rest      - bytes to the end of the message. ci/schema.py's RUNS_TO_END
+#               lists the fields that can be one.
+# A decoder skips the bytes of a `layout` or a list entry after the fields.
 #
 # `optional` on a layout's last fields: decode() reads them as null, or skips
 # a reserved field, when the message ends before them.
@@ -1274,6 +1278,7 @@ fields = [
 
 [layouts.EXTENSION_NAME]
 doc = "#### EXT_REMOVE"
+also_doc = "#### GET_EXTENSION_METADATA"
 comment = "EXT_REMOVE's and GET_EXTENSION_METADATA's request."
 fields = [
     { name = "name", type = "text" },

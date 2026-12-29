@@ -52,9 +52,13 @@ function le32(n) {
   return b;
 }
 
-function textField(s) {
-  const b = utf8.encode(s);
+// b after its 2-byte length, as a list entry and a text are.
+function sized(b) {
   return concat(le16(b.length), b);
+}
+
+function textField(s) {
+  return sized(utf8.encode(s));
 }
 
 // Reads a text field, or returns null if it runs past the end.
@@ -90,6 +94,8 @@ export const NETWORKS = [
 //   networks      the networks a scan finds
 //   noSha256      GET_FW_INFO without the running image's SHA-256, as before
 //                 it was added, for an old setup module
+//   noBoards      GET_BOARDS without boards, for an old setup module that
+//                 reads entries without their lengths
 export class FakeAirfrog {
   hellos = 0;
   commands = [];
@@ -107,9 +113,10 @@ export class FakeAirfrog {
   constructor({ readable, writable }, {
     ignoreHellos = 0, errors = {}, silent = [], joinAfter = 0, failReason = 0, iterations = 100000, helloDelay = 0,
     chunk = 0, saved = {}, scanPolls = 2, scanFails = false, networks = NETWORKS, noSha256 = false,
+    noBoards = false,
   } = {}) {
     this.options = { ignoreHellos, errors, silent, joinAfter, failReason, iterations, helloDelay, chunk, scanPolls,
-                     scanFails, networks, noSha256 };
+                     scanFails, networks, noSha256, noBoards };
     Object.assign(this, structuredClone(saved));
     this.writer = writable.getWriter();
     this.running = this.#run(readable.getReader());
@@ -208,8 +215,9 @@ export class FakeAirfrog {
       case GET_PIN_MAP:
         return f.length ? null : new Uint8Array(12);
       case GET_BOARDS:
-        return f.length ? null : concat(le16(2), le32(1), textField('Pico'), textField(''),
-          le32(0x104), textField('One ROM'), textField('fire-24-f'));
+        if (this.options.noBoards) return f.length ? null : le16(0);
+        return f.length ? null : concat(le16(2), sized(concat(le32(1), textField('Pico'), textField(''))),
+          sized(concat(le32(0x104), textField('One ROM'), textField('fire-24-f'))));
       case GET_SETTINGS: {
         if (f.length) return null;
         const s = this.settings;
@@ -345,7 +353,7 @@ export class FakeAirfrog {
         }
         const networks = this.scan.state === 2 ? this.options.networks : [];
         return concat(le16(this.scan.state), le16(networks.length), ...networks.map((n) =>
-          concat(new Uint8Array([n.rssi & 0xff, n.security, n.channel, 0]), textField(n.ssid))));
+          sized(concat(new Uint8Array([n.rssi & 0xff, n.security, n.channel, 0]), textField(n.ssid)))));
       }
       default:
         return null;

@@ -165,13 +165,14 @@ def use_developer(base, manifest):
     """Points the release scripts' code at the developer key and the local
     server. It signs with the developer key, which is then the only release
     key, manifest is the Airfrog manifest's address, and the hosts of HOSTS
-    are under base."""
+    are under base. A release made with it doesn't record AWP's formats."""
     table = urls.entries()
     for name, directory in HOSTS.items():
         table[name] = {**table[name], 'url': base + directory}
     urls.entries = lambda: table
     signing.release_keys = lambda: ([developer_key().hex()], manifest)
     signing.Signer = DeveloperSigner
+    releases.RELEASED_FORMATS = None
 
 
 def release_script(name, *args):

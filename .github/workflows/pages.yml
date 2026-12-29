@@ -29,6 +29,7 @@ env:
     /ui/
     /pages/
     /schema.toml
+    /awp-released.json
     /urls.toml
     /.gitignore
     /LICENCE

@@ -65,7 +65,9 @@ function cat(...parts) {
     for (const p of parts) { out.set(p, at); at += p.length; }
     return out;
 }
-function text(s) { const b = encoder.encode(s); return cat(u16(b.length), b); }
+/** b after its 2-byte length, as a list entry and a text are. */
+function sized(b) { return cat(u16(b.length), b); }
+function text(s) { return sized(encoder.encode(s)); }
 
 /** GET_BOARDS's boards: some of the firmware's. */
 const BOARDS = [[1, 'Pico', ''], [2, 'Pico 2', ''], [0x100, 'One ROM', 'fire-24-c'], [0x102, 'One ROM', 'fire-24-e'],
@@ -560,7 +562,7 @@ class Session {
                 if (f.length) return this.close(4000);
                 return this.reply(new Uint8Array(0));
             case 0x17: return this.reply(cat(u16(fake.extensions.length),
-                ...fake.extensions.map(x => cat(u16(x.flags), u16(0), u16(0), x.header))));
+                ...fake.extensions.map(x => sized(cat(u16(x.flags), u16(0), u16(0), sized(x.header))))));
             case 0x18: {
                 if (f.length !== 114) return this.close(4000);
                 if (fake.install && fake.install.session !== this && !fake.install.session.closed) return this.error(10);
@@ -622,8 +624,10 @@ class Session {
                 let at = 2;
                 const order = [];
                 for (let i = 0; i < count; i++) {
-                    const flags = view(f).getUint16(at, true);
-                    const [name, next] = readText(f, at + 4);
+                    const end = at + 2 + view(f).getUint16(at, true);
+                    const flags = view(f).getUint16(at + 2, true);
+                    const [name, next] = readText(f, at + 6);
+                    if (next !== end) return this.close(4000);
                     at = next;
                     order.push({ name, flags });
                 }
@@ -669,7 +673,7 @@ class Session {
             case 0x16:
                 if (f.length) return this.close(4000);
                 return this.reply(cat(u16(BOARDS.length),
-                    ...BOARDS.map(([board, target, name]) => cat(u32(board), text(target), text(name)))));
+                    ...BOARDS.map(([board, target, name]) => sized(cat(u32(board), text(target), text(name))))));
             case 0x12: {
                 if (f.length !== 2) return this.close(4000);
                 if ((view(f).getUint16(0, true) & 1) && fake.scan.state !== 1) {
@@ -678,7 +682,7 @@ class Session {
                 }
                 const nets = fake.scan.state === 2 ? fake.scan.networks : [];
                 return this.reply(cat(u16(fake.scan.state), u16(nets.length), ...nets.map(([rssi, security, channel, ssid]) =>
-                    cat(new Uint8Array([rssi & 0xff, security, channel, 0]), text(ssid)))));
+                    sized(cat(new Uint8Array([rssi & 0xff, security, channel, 0]), text(ssid))))));
             }
             case 0x25:
                 if (f.length) return this.close(4000);
