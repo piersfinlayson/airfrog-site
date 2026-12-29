@@ -117,7 +117,7 @@ function siteFile(host, urlPath) {
 }
 
 /**
- * Starts CHROME and waits up to 10 s for its DevTools port.
+ * Starts CHROME and waits for its DevTools port while it runs, up to 60 s.
  * @param {string} profile the --user-data-dir in args
  * @param {string[]} args
  * @returns {Promise<{chrome: import('node:child_process').ChildProcess, port: string[]}>}
@@ -130,21 +130,31 @@ export async function startChrome(profile, args) {
     const keep = (text) => { stderr += text; };
     chrome.stderr.setEncoding('utf8').on('data', keep);
     chrome.on('error', (e) => { stderr += e.message; });
+    const closed = new Promise(r => chrome.on('close', r));
+    // Without a pid, Chrome never ran
+    const running = () => chrome.pid && chrome.exitCode === null && !chrome.signalCode;
 
     let port = null;
-    for (let i = 0; i < 100 && !port; i++) {
+    const deadline = Date.now() + 60000;
+    do {
         await new Promise(r => setTimeout(r, 100));
         try {
-            port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
+            const lines = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
+            // It can be read half-written
+            if (/^\d+$/.test(lines[0]) && lines[1]) port = lines;
         } catch (e) {
             // Not written yet
         }
-    }
+    } while (!port && running() && Date.now() < deadline);
     if (!port) {
         let exit = null;
         if (chrome.signalCode) exit = `killed by ${chrome.signalCode}`;
-        // Without a pid, Chrome never ran and exitCode is spawn's error number
+        // Without a pid, exitCode is spawn's error number
         else if (chrome.pid && chrome.exitCode !== null) exit = `exit code ${chrome.exitCode}`;
+        chrome.kill('SIGKILL');
+        // Collects the rest of stderr. Chrome's children can hold the pipe open
+        await Promise.race([closed, new Promise(r => setTimeout(r, 500))]);
+        chrome.stderr.destroy();
         throw new Error(['Chrome didn\'t start', stderr.trimEnd(), exit].filter(Boolean).join('\n'));
     }
     // The pipe is still read, so Chrome never blocks writing to it
