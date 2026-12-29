@@ -57,12 +57,18 @@ function fileHelp(key) {
     return UPDATE.FILE_HELP(FIRMWARE_UPDATE_IMAGE.split('/').pop().replace('{model}', key));
 }
 
+/** The factory app's version and commit, or Unknown when Airfrog can't read it. */
+function factoryText(fw) {
+    return fw.factoryVersion === '0.0.0' ? VALUES.UNKNOWN : versionText(fw.factoryVersion, fw.factoryCommit);
+}
+
 export class FirmwareView {
     /** @param {object|null} result - an update's result, kept while the page reloaded */
     constructor(setup, result) {
         this.setup = setup;
         this.result = result;
-        this.rows = rows([['version', UPDATE.VERSION_ROW]]);
+        this.rows = rows([['version', UPDATE.VERSION_ROW], ['factory', UPDATE.FACTORY_ROW],
+            ['bootloader', UPDATE.BOOTLOADER_ROW]]);
         this.release = null;
         this.offerButton = button('', () => this.updateFromRelease(), { class: 'primary', id: 'firmware-offer' });
         this.notes = h('a', { target: '_blank', rel: 'noopener' }, UPDATE.RELEASE_NOTES);
@@ -131,6 +137,9 @@ export class FirmwareView {
         }
         this.rows.values.version.replaceChildren(versionText(s.fw.version, s.fw.commit),
             note ? h('div', { class: 'note' }, note) : '');
+        this.rows.values.factory.textContent = factoryText(s.fw);
+        this.rows.values.bootloader.textContent =
+            s.fw.bootloader ? versionText(String(s.fw.bootloader)) : VALUES.UNKNOWN;
         this.offerRow.hidden = !offer;
         if (offer) {
             this.offerButton.textContent = UPDATE.UPDATE_TO(versionText(offer.version, offer.commit));

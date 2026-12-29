@@ -8,8 +8,8 @@
 // tabs, the Target card, Reset target, the pin tables' width, the engineering
 // detail on Advanced, the connector drawings' labels, the recovery setting,
 // the firmware manifest's offer, the check of a chosen firmware file, the reason Airfrog's setup displays, the tooltips,
-// the System tab's order and Model, the header's model, the browser tab
-// title, the header pill, Restart, the rescan settings, a failed join's status,
+// the System tab's order and Model, its factory app and bootloader rows, the header's
+// model, the browser tab title, the header pill, Restart, the rescan settings, a failed join's status,
 // the saved static settings while Airfrog isn't connected, the Status LED
 // card, the page loading again when Airfrog requires the password, and the
 // login card's message after a password changed elsewhere.
@@ -343,6 +343,22 @@ try {
     await ledSetup.until(ready, 15000);
     await ledSetup.eval(`(() => { ${identify}.click(); return true; })()`);
     check(await ledSetup.until('window.fake.locates === 1', 5000) !== false, "Airfrog's setup: Identify sends LOCATE");
+
+    // The rows after Version in the System tab's Firmware card.
+    const appRows = `[...document.getElementById('firmware-version').parentElement.children].slice(2)
+        .map(e => e.textContent).join('|')`;
+    for (const [query, expected, what] of [
+        ['#system', 'Factory app|v0.2.0 (098ec77)|Bootloader|v1', 'the factory app and the bootloader'],
+        ['?nofactory&bootloader=2#system', 'Factory app|Unknown|Bootloader|v2', 'a factory app Airfrog can\'t read'],
+        ['?fallback=Reason.&tab=system', 'Factory app|v0.2.0 (098ec77)|Bootloader|v1', 'Airfrog\'s setup'],
+        ['?nofactory&fallback=Reason.&tab=system', 'Factory app|Unknown|Bootloader|v1',
+            'Airfrog\'s setup with a factory app Airfrog can\'t read'],
+    ]) {
+        const page = await cdp.open(`${PAGE}${query}`);
+        await page.until(ready, 15000);
+        const found = await page.eval(appRows);
+        check(found === expected, `${what}: the rows under Version (${found})`);
+    }
 
     const fwError = await cdp.open(`${PAGE}?fwerror#system`);
     await fwError.until(ready, 15000);

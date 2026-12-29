@@ -209,7 +209,8 @@ export class FakeAirfrog {
           new Uint8Array([0x24, 0x0a, 0xc4, 1, 2, 3]), le16(1), utf8.encode('4146240AC4010203'));
       case GET_FW_INFO:
         return f.length ? null : concat(new Uint8Array([0, 2, 0, 0]), le16(1), le16(0), new Uint8Array(4),
-          new Uint8Array(this.options.noSha256 ? 0 : 32).fill(0x5a), textField(''));
+          new Uint8Array(this.options.noSha256 ? 0 : 32).fill(0x5a), textField(''),
+          new Uint8Array([0, 2, 0]), textField('098ec77'));
       case GET_WIFI_AP:
         return f.length ? null : concat(le16(0), le16(0), new Uint8Array(20), textField('airfrog-0203'));
       case GET_PIN_MAP:

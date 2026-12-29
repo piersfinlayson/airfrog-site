@@ -46,6 +46,12 @@ export const PIN_NAME_LEN = 8;
 export const SERIAL_NUMBER_LEN = 16;
 /** The offset of a firmware image's model number, a u16 after esp_app_desc_t. */
 export const IMAGE_MODEL_OFFSET = 288;
+/** The offset of a factory app image's commit, after esp_app_desc_t. */
+export const IMAGE_COMMIT_OFFSET = 288;
+/** The size of that commit, zero-padded ASCII. */
+export const IMAGE_COMMIT_LEN = 40;
+/** The project name in a factory app image's app description. */
+export const FACTORY_PROJECT = 'airfrog-factory';
 export const SSID_MAX = 32;
 export const WIFI_PASSWORD_MIN = 8;
 export const WIFI_PASSWORD_MAX = 63;
@@ -1508,7 +1514,9 @@ function readFwInfo(r) {
     f.wamr = r.bytesOf(3);
     r.bytesOf(1);
     f.sha256 = r.bytesOf(32);
-    f.commit = r.left() >= 2 ? r.text() : null;
+    f.commit = r.text();
+    f.factoryVersion = r.bytesOf(3);
+    f.factoryCommit = r.text();
     return f;
 }
 
@@ -1521,6 +1529,8 @@ function writeFwInfo(w, f) {
     w.bytesOf(null, 1);
     w.bytesOf(f.sha256, 32);
     w.text(f.commit);
+    w.bytesOf(f.factoryVersion, 3);
+    w.text(f.factoryCommit);
 }
 
 /**

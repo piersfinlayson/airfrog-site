@@ -78,7 +78,7 @@ export function parseHwInfo(p) {
 export function parseFwInfo(p) {
     const f = need(decodeFwInfo(p), p, 'GET_FW_INFO response');
     return { version: f.version.join('.'), bootloader: f.bootloader, wamr: f.wamr.join('.'), sha256: hex(f.sha256),
-        commit: f.commit ?? '' };
+        commit: f.commit, factoryVersion: f.factoryVersion.join('.'), factoryCommit: f.factoryCommit };
 }
 
 export function parseWifiSta(p) {

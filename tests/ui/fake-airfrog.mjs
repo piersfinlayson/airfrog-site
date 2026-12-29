@@ -115,7 +115,8 @@ export class FakeAirfrog {
             bootColours: [[0, 0, 0]], rgbStoreError: 0,
             // A connection that hasn't logged in is closed with 4005 after loginMs, as Airfrog's AF_LOGIN_MS
             loginMs: 5000,
-            commit: '1a2b3c4d', newCommit: '5e6f7a8b', wifiPassword: true, staState: 2, staReason: 0, staStatic: null,
+            commit: '1a2b3c4d', newCommit: '5e6f7a8b', factoryVersion: [0, 2, 0], factoryCommit: '098ec77',
+            wifiPassword: true, staState: 2, staReason: 0, staStatic: null,
             apOn: false,
             networks: [[-48, 1, 6, 'home'], [-63, 1, 11, 'Workshop'], [-71, 0, 1, 'Cafe guest'], [-84, 2, 6, 'Office']],
             scanMs: 50, apIpv4: [192, 168, 4, 1], staIpv4: [192, 168, 1, 50], bootloader: 1, stuck: false,
@@ -386,7 +387,8 @@ class Session {
             case 0x01: return this.reply(cat(u16(c.chip), new Uint8Array([0, 4]), u32(c.flashSize), u32(0),
                 new Uint8Array([0x24, 0x0a, 0xc4, 1, 2, 3]), u16(c.model), encoder.encode('4146240AC4010203')));
             case 0x02: return this.reply(cat(new Uint8Array(fake.version), new Uint8Array(1), u16(c.bootloader), u16(0),
-                new Uint8Array([...c.wamr, 0]), fake.runningSha, text(fake.commit)));
+                new Uint8Array([...c.wamr, 0]), fake.runningSha, text(fake.commit),
+                new Uint8Array(c.factoryVersion), text(c.factoryCommit)));
             case 0x03: {
                 // staStatic: the saved static address, netmask, gateway and
                 // DNS server, reported whether connected or not.

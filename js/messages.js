@@ -375,6 +375,8 @@ export const UPDATE = {
     NOT_CONNECTED: 'Not connected to Airfrog.',
     TITLE: 'Firmware',
     VERSION_ROW: 'Version',
+    FACTORY_ROW: 'Factory app',
+    BOOTLOADER_ROW: 'Bootloader',
     /** LATEST_UNKNOWN's reason when the firmware manifest isn't valid. */
     INVALID_RELEASE_LIST: 'Invalid firmware manifest.',
     UPDATE_TO: (version) => `Update to ${version}`,

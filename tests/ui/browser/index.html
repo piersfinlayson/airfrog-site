@@ -59,6 +59,7 @@ const fake = new FakeAirfrog({
     ...(params.has('apip') ? { apIpv4: params.get('apip').split('.').map(Number) } : {}),
     ...(params.has('staip') ? { staIpv4: params.get('staip').split('.').map(Number) } : {}),
     bootloader: Number(params.get('bootloader') ?? 1),
+    ...(params.has('nofactory') ? { factoryVersion: [0, 0, 0], factoryCommit: '' } : {}),
     ...(params.has('chip') ? { chip: Number(params.get('chip')) } : {}),
     ...(params.has('model') ? { model: Number(params.get('model')) } : {}),
     ...(params.has('otamodel') ? { otaModel: Number(params.get('otamodel')) } : {}),

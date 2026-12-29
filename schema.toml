@@ -278,6 +278,9 @@ RBCP_HEADER_LEN = { value = 8, type = "usize", comment = "An RBCP response heade
 PIN_NAME_LEN = { value = 8, type = "usize", comment = "A pin field." }
 SERIAL_NUMBER_LEN = { value = 16, type = "usize", comment = "GET_HW_INFO's serial number." }
 IMAGE_MODEL_OFFSET = { value = 288, type = "usize", image = true, rust = false, comment = "The offset of a firmware image's model number, a u16 after esp_app_desc_t." }
+IMAGE_COMMIT_OFFSET = { value = 288, type = "usize", image = true, rust = false, comment = "The offset of a factory app image's commit, after esp_app_desc_t." }
+IMAGE_COMMIT_LEN = { value = 40, type = "usize", image = true, rust = false, comment = "The size of that commit, zero-padded ASCII." }
+FACTORY_PROJECT = { value = "airfrog-factory", type = "str", image = true, rust = false, comment = "The project name in a factory app image's app description." }
 SSID_MAX = { value = 32, type = "usize" }
 WIFI_PASSWORD_MIN = { value = 8, type = "usize" }
 WIFI_PASSWORD_MAX = { value = 63, type = "usize" }
@@ -970,7 +973,9 @@ fields = [
     { name = "wamr", type = "bytes", size = 3 },
     { type = "reserved", size = 1 },
     { name = "sha256", type = "bytes", size = 32 },
-    { name = "commit", type = "text", optional = true },
+    { name = "commit", type = "text" },
+    { name = "factory_version", type = "bytes", size = 3 },
+    { name = "factory_commit", type = "text" },
 ]
 
 [layouts.WIFI_STA]
@@ -1848,6 +1853,8 @@ NO_RESPONSE = { args = ["previous"], text = "No response from Airfrog after rest
 NOT_CONNECTED = "Not connected to Airfrog."
 TITLE = "Firmware"
 VERSION_ROW = "Version"
+FACTORY_ROW = "Factory app"
+BOOTLOADER_ROW = "Bootloader"
 INVALID_RELEASE_LIST = { comment = "LATEST_UNKNOWN's reason when the firmware manifest isn't valid.", text = "Invalid firmware manifest." }
 UPDATE_TO = { args = ["version"], text = "Update to {version}" }
 RELEASE_NOTES = "Release notes"
@@ -2327,6 +2334,8 @@ NONE = "No Airfrogs found."
 [cli_output.INSPECT]
 NAME = { args = ["model"], rust_args = ["&str"], text = "{AIRFROG} {model}" }
 FIRMWARE = "{UPDATE.TITLE}"
+FACTORY = "{UPDATE.FACTORY_ROW}"
+BOOTLOADER = "{UPDATE.BOOTLOADER_ROW}"
 HOSTNAME = "{NETWORK.HOSTNAME}"
 HOSTNAME_IN_USE = { comment = "During a clash only.", text = "Hostname in use" }
 CLASH = { args = ["configured", "name"], rust_args = ["&str", "&str"], text = "{NETWORK.HOSTNAME_CLASH}" }
@@ -2336,6 +2345,8 @@ FLASH = "{ABOUT.FLASH}"
 PSRAM = "{ABOUT.PSRAM}"
 MCU_REVISION = { args = ["mcu", "major", "minor"], rust_args = ["&str", "u8", "u8"], text = "{mcu} revision {major}.{minor}" }
 VERSION = { args = ["version"], rust_args = ["&str"], text = "v{version}" }
+WITH_COMMIT = { args = ["version", "commit"], rust_args = ["&str", "&str"], text = "{VALUES.WITH_COMMIT}" }
+UNKNOWN = "{VALUES.UNKNOWN}"
 MB = { args = ["size"], rust_args = ["u32"], text = "{size}MB" }
 KB = { args = ["size"], rust_args = ["u32"], text = "{size}KB" }
 UNKNOWN_MODEL = { args = ["number"], rust_args = ["u16"], text = "model {number}" }
