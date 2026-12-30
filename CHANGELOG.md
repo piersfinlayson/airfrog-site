@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29
+
+- Factory app and bootloader versions on the System page.
+- Lengths in AWP list entries.
+
 ## 2026-12-11
 
 - Buy page.
