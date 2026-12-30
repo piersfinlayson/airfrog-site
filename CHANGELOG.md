@@ -4,6 +4,7 @@
 
 - Extension names link to their homepage instead of their source.
 - Extension pages.
+- A warning if there isn't enough memory to run an installed extension.
 
 ## 2026-12-29
 

@@ -2222,6 +2222,13 @@ NO_RESPONSE = { args = ["host"], text = "No response from {host}." }
 BLOCKED = { args = ["site"], text = "Local network access is blocked for {site}. Allow it in the browser's site settings." }
 OPEN = { args = ["host"], comment = "A link to the Airfrog home page, after NO_RESPONSE and BLOCKED.", text = "Open http://{host}/" }
 
+[messages.EXTENSION_MEMORY]
+comment = "An extension whose module there isn't the memory to run. Apart from EXTENSIONS, which the setup module contains."
+[messages.EXTENSION_MEMORY.entries]
+NOT_ENOUGH_MEMORY = { args = ["name", "version"], comment = "After an install or update, for a module without the memory to run.", text = "{name} {version} is installed, but not enough memory to run it." }
+REMOVE_THEN_RESTART = { args = ["extensions"], comment = "After NOT_ENOUGH_MEMORY, with the other extensions whose modules are running.", text = "Remove {extensions}, then restart Airfrog." }
+OR = { args = ["first", "last"], comment = "The end of a list of alternatives.", text = "{first} or {last}" }
+
 [rust_texts]
 comment = "airfrog-client's error texts that pages don't display."
 HTTP_STATUS = { args = ["status"], rust_args = ["u16"], text = "Airfrog returned HTTP status {status}" }
@@ -2493,6 +2500,9 @@ INSTALLING = { args = ["name", "version"], rust_args = ["&str", "&str"], text = 
 UPDATING = { args = ["name", "version"], rust_args = ["&str", "&str"], text = "Updating {name} to {version}..." }
 INSTALLED = { args = ["name", "version"], rust_args = ["&str", "&str"], text = "Installed extension: {name} {version}" }
 UPDATED = { args = ["name", "version"], rust_args = ["&str", "&str"], text = "Updated extension: {name} {version}" }
+NOT_ENOUGH_MEMORY = { args = ["name", "version"], rust_args = ["&str", "&str"], text = "{EXTENSION_MEMORY.NOT_ENOUGH_MEMORY}" }
+REMOVE_THEN_RESTART = { args = ["extensions"], rust_args = ["&str"], text = "{EXTENSION_MEMORY.REMOVE_THEN_RESTART}" }
+OR = { args = ["first", "last"], rust_args = ["&str", "&str"], text = "{EXTENSION_MEMORY.OR}" }
 REMOVED = { args = ["name"], rust_args = ["&str"], text = "Removed extension: {name}" }
 ALREADY_INSTALLED = { args = ["name"], rust_args = ["&str"], text = "Extension already installed: {name}" }
 NOT_FOUND = { args = ["name"], rust_args = ["&str"], text = "Extension not found: {name}" }

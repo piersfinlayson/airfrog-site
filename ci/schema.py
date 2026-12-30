@@ -839,6 +839,9 @@ def cli_module(s):
     out += ['];', '', '/// The states of the target\'s firmware.',
             'pub const RUNNING: &str = %s;' % rust_string(s.data['firmware_states']['RUNNING']),
             'pub const STOPPED: &str = %s;' % rust_string(s.data['firmware_states']['STOPPED'])]
+    reasons = {v['name']: v['value'] for v in s.enum('wasm_reason').values}
+    out += ['', '/// GET_EXTENSIONS\'s reason for a module without the memory to run.',
+            'pub const WASM_REASON_NOT_ENOUGH_MEMORY: u16 = %d;' % reasons['NOT_ENOUGH_MEMORY']]
     out += ['', '/// Target firmware: its name in extension metadata, TARGET\'s firmware ID and',
             '/// the name displayed.', 'pub const FIRMWARE: &[(&str, u32, &str)] = &[']
     out += ['    (%s, %d, %s),' % (rust_string(v['name']), v['value'], rust_string(v['entry']['text']))

@@ -439,6 +439,48 @@ try {
             `Install from file installs ${file} (${await files.eval(msg)}, ${await files.eval(fakeList)})`);
     }
 
+    // A module without the memory to run is warned of, after an install and an update, with the other
+    // extensions whose modules are running. Airfrog reports it after responses with it not started yet.
+    const first = 'Watchdog v1.0.0 is installed, but not enough memory to run it.';
+    const installFile = async (file) => {
+        const doc = await files.call('DOM.getDocument', { depth: 0 });
+        const input = await files.call('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[accept=".afx,.bin"]' });
+        await files.until(`!document.querySelector('.actions button:disabled')`, 5000);
+        await files.eval(`[...document.querySelectorAll('.msg')].forEach(m => m.replaceChildren()); true`);
+        await files.call('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [path.join(ROOT, 'tests/ui/fixtures', file)] });
+        await files.until(prompt, 5000);
+        await files.eval(click('Install', prompt));
+        await files.until(`/Installed|Updated|installed,|failed/.test(${msg})`, 10000);
+        return files.eval(msg);
+    };
+    const warned = `[...document.querySelectorAll('.msg.warn')].filter(m => m.offsetParent).map(m => m.textContent).join()`;
+    await files.eval(`Object.assign(window.fake.config, { extStart: { state: 3, reason: 3 }, extStartReads: 3 }); true`);
+    const running = ['RGB', 'Clock', 'Hello'];
+    const removals = ['', ' Remove RGB, then restart Airfrog.', ' Remove RGB or Clock, then restart Airfrog.',
+        ' Remove RGB, Clock or Hello, then restart Airfrog.'];
+    for (const [count, removal] of removals.entries()) {
+        // Neither of the first two uses memory on Airfrog.
+        await files.eval(`window.fake.extensions = []; window.fake.addExtension('notes', 'Notes', 0);
+            window.fake.addExtension('logger', 'Logger', 2);
+            ${JSON.stringify(running.slice(0, count))}.forEach(n => window.fake.addExtension(n.toLowerCase(), n, 1)); true`);
+        // The Extensions tab reads the list again.
+        await files.eval(click('Target'));
+        await files.eval(click('Extensions'));
+        await files.until(`document.querySelectorAll('tr.ext-row').length === ${2 + count}`, 5000);
+        const said = await installFile('watchdog-1.0.0.afx');
+        check(said === first + removal && await files.eval(warned) === said,
+            `a warning with ${count} other modules running (${said})`);
+    }
+    await shot(files, 'extensions-no-memory');
+    const updated = await installFile('watchdog-1.0.0.afx');
+    check(updated === first + removals[3] && await files.eval(warned) === updated, `the warning after an update (${updated})`);
+    const uiOnly = await installFile('hello-0.3.0.afx');
+    check(/Hello to v0\.3\.0\./.test(uiOnly) && !/memory/.test(uiOnly) && await files.eval(warned) === '',
+        `no warning for an extension without a module (${uiOnly})`);
+    await files.eval(`Object.assign(window.fake.config, { extStart: { state: 1, reason: 0 } }); true`);
+    const fits = await installFile('watchdog-1.0.0.afx');
+    check(fits === 'Updated Watchdog to v1.0.0.', `a module that starts after the reply isn't warned of (${fits})`);
+
     // A status line is 10 px below the buttons above it.
     await files.until(`document.querySelector('.msg:not(:empty)')`, 5000);
     const gap = await files.eval(`(m => Math.round(m.getBoundingClientRect().top

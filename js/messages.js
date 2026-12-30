@@ -810,4 +810,14 @@ export const WEB = {
     OPEN: (host) => `Open http://${host}/`,
 };
 
+/** An extension whose module there isn't the memory to run. Apart from EXTENSIONS, which the setup module contains. */
+export const EXTENSION_MEMORY = {
+    /** After an install or update, for a module without the memory to run. */
+    NOT_ENOUGH_MEMORY: (name, version) => `${name} ${version} is installed, but not enough memory to run it.`,
+    /** After NOT_ENOUGH_MEMORY, with the other extensions whose modules are running. */
+    REMOVE_THEN_RESTART: (extensions) => `Remove ${extensions}, then restart Airfrog.`,
+    /** The end of a list of alternatives. */
+    OR: (first, last) => `${first} or ${last}`,
+};
+
 export { firmwareState, targetState } from './target-state.js';

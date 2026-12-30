@@ -12,7 +12,7 @@
 // firmware's PICOBOOT runs One ROM's GET_CAPS and SERVE_SLOT.
 
 import { hmacSha256, pbkdf2HmacSha256, sha256 } from '../../js/sha256.js';
-import { IMAGE_MODEL_OFFSET } from '../../js/schema.js';
+import { encodeExtImage, IMAGE_MODEL_OFFSET } from '../../js/schema.js';
 import { AIRFROG_MANIFEST, RELEASE_KEYS } from '../../commissioning/release-keys.js';
 
 /** HELLO's interface values. */
@@ -91,7 +91,7 @@ export function extensionRecord(image, flags) {
         throw new Error('invalid extension image');
     }
     return { flags, image, name, header: image.slice(0, end), metadata: image.slice(metadataOffset, metadataOffset + metadataLen),
-        moduleLen: v.getUint32(24, true) };
+        moduleLen: v.getUint32(24, true), wasmState: v.getUint32(24, true) ? 1 : 0, wasmReason: 0, starting: 0 };
 }
 
 export function targetPayload(t) {
@@ -111,6 +111,9 @@ export class FakeAirfrog {
             image: new Uint8Array(0), caps: { extMinor: 3, features: 0x7f }, serveStatus: 0, serveMs: 0, resetMs: 0, saveMs: 0,
             restartMs: 30, newVersion: null, corruptOta: false, rollback: false, otaErrors: {}, busyHolder: null, flashSize: 0x400000,
             extensions: [], modules: {}, installMs: 0,
+            // The wasm_state and wasm_reason of a module EXT_FINISH installs, and how many GET_EXTENSIONS
+            // responses report it not started, with no reason, before them
+            extStart: { state: 1, reason: 0 }, extStartReads: 0,
             // The stored boot colours, each [red, green, blue], and the ERROR code storing them fails with
             bootColours: [[0, 0, 0]], rgbStoreError: 0,
             // A connection that hasn't logged in is closed with 4005 after loginMs, as Airfrog's AF_LOGIN_MS
@@ -178,6 +181,18 @@ export class FakeAirfrog {
     boot() {
         this.statusLedMode = 0;
         this.colours = this.bootColours.map(c => [...c]);
+    }
+
+    /** Adds an installed extension called name, with display name displayName and the module state wasmState. */
+    addExtension(name, displayName, wasmState) {
+        const metadata = encoder.encode(JSON.stringify({ name, display_name: displayName, version: '1.0.0',
+            description: name, author: 'Ada', contact: 'ada@example.com', source: `https://example.com/${name}`,
+            license: 'MIT', firmware: [] }));
+        const fields = { magic: 'AFXI', model: 0, wamr: [0, 0, 0], metadataOffset: 0, metadataLen: 0,
+            moduleOffset: 0, moduleLen: 0, name };
+        const head = encodeExtImage(fields).length;
+        const header = encodeExtImage({ ...fields, metadataOffset: head, metadataLen: metadata.length });
+        this.extensions.push({ ...extensionRecord(cat(header, metadata), 0), wasmState });
     }
 
     /** A new connection, or null while Airfrog restarts. */
@@ -564,8 +579,10 @@ class Session {
             case 0x15:
                 if (f.length) return this.close(4000);
                 return this.reply(new Uint8Array(0));
-            case 0x17: return this.reply(cat(u16(fake.extensions.length),
-                ...fake.extensions.map(x => sized(cat(u16(x.flags), u16(0), u16(0), sized(x.header))))));
+            case 0x17: return this.reply(cat(u16(fake.extensions.length), ...fake.extensions.map(x => {
+                const [state, reason] = x.starting > 0 ? (x.starting--, [3, 0]) : [x.wasmState, x.wasmReason];
+                return sized(cat(u16(x.flags), u16(state), u16(reason), sized(x.header)));
+            })));
             case 0x18: {
                 if (f.length !== 114) return this.close(4000);
                 if (fake.install && fake.install.session !== this && !fake.install.session.closed) return this.error(10);
@@ -602,6 +619,10 @@ class Session {
                     return this.error(11);
                 }
                 if (record.moduleLen && !c.wamr.every((n, i) => n === image[8 + i])) return this.error(12);
+                if (record.moduleLen) {
+                    Object.assign(record, { wasmState: c.extStart.state, wasmReason: c.extStart.reason,
+                        starting: c.extStartReads });
+                }
                 const done = () => {
                     const at = fake.extensions.findIndex(x => x.name === record.name);
                     if (at >= 0) {

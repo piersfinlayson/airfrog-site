@@ -13,7 +13,7 @@ import { button, check, h, link, message, prompt } from '../../../js/setup/dom.j
 import { download } from '../../../js/setup/download.js';
 import { Command, EMPTY, errorText, parseFwInfo, parseHwInfo } from '../../../js/setup/protocol.js';
 import { ExtensionFlag, Interface, SetExtensionFlag, WasmReason, WasmState } from '../../../js/schema.js';
-import { ERRORS, EXTENSIONS, FIRMWARE, SETTINGS, VALUES } from '../../../js/messages.js';
+import { ERRORS, EXTENSIONS, EXTENSION_MEMORY, FIRMWARE, SETTINGS, VALUES } from '../../../js/messages.js';
 import {
     ExtensionError, checkDownload, checkList, checkMetadata, findVersion, firmwareText, isLocal, latest, targetGroup,
     uiAddress,
@@ -28,6 +28,10 @@ export const DEFAULT_TABS = 3;
 
 const CMD_MS = 5000;
 
+/** How long an install waits for Airfrog to start the module, and between its reads. */
+const START_MS = 10000;
+const START_POLL_MS = 100;
+
 /** list with the item at from moved to to. */
 export function moved(list, from, to) {
     const out = [...list];
@@ -39,6 +43,39 @@ export function moved(list, from, to) {
 /** The reason an install or update failed. */
 function installErrorText(e) {
     return e?.code === 'NO_SPACE' ? EXTENSIONS.NO_SPACE : errorText(e);
+}
+
+/**
+ * What to display after an install or update of an extension whose module
+ * doesn't have the memory to run.
+ * @param {string} name - the extension's display name
+ * @param {string} version
+ * @param {Array<string>} others - the display names of the other extensions whose modules are running
+ */
+export function noMemoryText(name, version, others) {
+    const first = EXTENSION_MEMORY.NOT_ENOUGH_MEMORY(name, VALUES.VERSION(version));
+    if (!others.length) {
+        return first;
+    }
+    const last = others.at(-1);
+    const list = others.length > 1 ? EXTENSION_MEMORY.OR(others.slice(0, -1).join(', '), last) : last;
+    return `${first} ${EXTENSION_MEMORY.REMOVE_THEN_RESTART(list)}`;
+}
+
+/**
+ * Waits for Airfrog to start, or fail to start, the module of the installed
+ * extension name. A failed read ends the wait, as the install has succeeded.
+ */
+async function moduleStarted(airfrog, name) {
+    const end = Date.now() + START_MS;
+    try {
+        while ((await airfrog.getExtensions()).some(e => e.name === name
+            && e.wasmState === WasmState.NOT_STARTED && e.wasmReason === WasmReason.NONE) && Date.now() < end) {
+            await new Promise(resolve => setTimeout(resolve, START_POLL_MS));
+        }
+    } catch {
+        // refresh() displays a read failure.
+    }
 }
 
 /** The text for GET_EXTENSIONS's wasm_state. */
@@ -459,10 +496,18 @@ export class ExtensionsTab {
         const tab = !existing && uiAddress(metadata.ui, local) && withUi < DEFAULT_TABS;
         msg.say(this.#progress(existing, metadata));
         await airfrog.installExtension(image, tab ? SetExtensionFlag.TAB : 0, signature);
+        await moduleStarted(airfrog, metadata.name);
         await this.refresh();
-        const version = VALUES.VERSION(metadata.version);
-        msg.say(existing ? EXTENSIONS.UPDATED(metadata.display_name, version)
-            : EXTENSIONS.INSTALLED(metadata.display_name, version), 'ok');
+        const installed = this.installed.find(x => x.name === metadata.name);
+        if (installed && installed.wasmState !== WasmState.RUNNING
+            && installed.wasmReason === WasmReason.NOT_ENOUGH_MEMORY) {
+            const others = this.installed.filter(x => x !== installed && x.wasmState === WasmState.RUNNING);
+            msg.say(noMemoryText(metadata.display_name, metadata.version, others.map(x => x.displayName)), 'warn');
+        } else {
+            const version = VALUES.VERSION(metadata.version);
+            msg.say(existing ? EXTENSIONS.UPDATED(metadata.display_name, version)
+                : EXTENSIONS.INSTALLED(metadata.display_name, version), 'ok');
+        }
         if (existing) {
             this.onUpdated(metadata.name);
         }
