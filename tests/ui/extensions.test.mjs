@@ -40,7 +40,8 @@ const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''
 /** extension-meta.json for name. */
 function meta(name, version = '1.0.0', extra = {}) {
     return { name, display_name: name.toUpperCase(), version, description: `About ${name}`, author: 'Ada',
-        contact: 'ada@example.com', source: `https://example.com/${name}`, license: 'MIT', firmware: [],
+        contact: 'ada@example.com', source: `https://example.com/${name}`,
+        homepage: `https://example.com/${name}/about/`, license: 'MIT', firmware: [],
         ui: `https://example.com/${name}/`, ...extra };
 }
 
@@ -198,6 +199,9 @@ test('extension metadata', () => {
     assert.equal(parseMetadata(encoder.encode('{')), null);
     assert.equal(parseMetadata(encoder.encode(JSON.stringify({ ...meta('hello'), display_name: '' }))), null);
     assert.equal(parseMetadata(encoder.encode(JSON.stringify({ ...meta('hello'), firmware: 'ONE_ROM' }))), null);
+    const { homepage, ...published } = meta('hello');
+    assert.equal(parseMetadata(encoder.encode(JSON.stringify(published))).name, 'hello', 'without homepage');
+    assert.equal(parseMetadata(encoder.encode(JSON.stringify({ ...meta('hello'), homepage: 1 }))), null);
     assert.equal(parseMetadata(new Uint8Array(2049).fill(0x20)), null, 'over 2,048 bytes');
     assert.equal(targetGroup([], 1), 'any');
     assert.equal(targetGroup(['ONE_ROM_LAB', 'ONE_ROM'], 1), 'this');

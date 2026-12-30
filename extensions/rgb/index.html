@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airfrog RGB extension</title>
+<meta name="description" content="Set the colours of Airfrog's RGB LEDs.">
+<link rel="icon" type="image/png" href="../../images/favicon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<div id="header"></div>
+
+<main>
+
+<h1>RGB</h1>
+<p class="lede">An Airfrog extension that controls Airfrog's RGB LED and any additional RGB LEDs connected to it.</p>
+
+<h2 id="installation">Installation</h2>
+<ol class="steps">
+  <li>In the <code>Extensions</code> tab select <code>Install extensions</code>.</li>
+  <li>Select <code>Install</code> for RGB, then <code>Open</code>.</li>
+  <li>Choose a colour in <code>Current colour</code> and select <code>Set</code>.</li>
+</ol>
+
+<h2 id="settings">Settings</h2>
+<table>
+  <tr><th>Setting</th><th>Description</th></tr>
+  <tr><td>LEDs</td><td>Number of RGB LEDs, including Airfrog's own. 1 to 64.</td></tr>
+  <tr><td>Current colour</td><td>Colour of each LED until Airfrog reboots.</td></tr>
+  <tr><td>Boot colour</td><td>Colour of each LED when Airfrog boots.</td></tr>
+</table>
+
+<h2 id="additional-leds">Additional RGB LEDs</h2>
+<p>Connect a chain of up to 63 WS2812B LEDs to the pad marked <code>RGB</code> on the back of Airfrog, then set <code>LEDs</code> to the total.</p>
+
+<p><a href="https://github.com/piersfinlayson/airfrog-ext-rgb">Source code</a></p>
+
+</main>
+
+<div id="footer"></div>
+<script src="/js/site/header.js"></script>
+<script src="/js/site/footer.js"></script>
+</body>
+</html>

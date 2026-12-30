@@ -73,7 +73,7 @@ function packageExtension([name, version, firmware, person, description]) {
     const dir = fs.mkdtempSync(path.join(out, 'package-'));
     const meta = { name, display_name: name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), version,
         description, author: person.author, contact: person.contact, source: `https://example.com/${name}`,
-        license: 'MIT', firmware, ui: `${person.site}${name}/` };
+        homepage: `https://example.com/${name}/about/`, license: 'MIT', firmware, ui: `${person.site}${name}/` };
     fs.writeFileSync(path.join(dir, 'extension-meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
     execFileSync(AIRFROG_EXT, ['package'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
     const afx = path.join(out, 'packages', `${name}-${version}.afx`);
@@ -95,6 +95,8 @@ for (const image of Object.values(list.extensions).flatMap(x => x.versions).flat
     fs.writeFileSync(file, signed);
     Object.assign(image, { size: signed.length, sha256: crypto.createHash('sha256').update(signed).digest('hex') });
 }
+// As a version published without homepage.
+delete list.extensions['one-rom-test'].versions[0].metadata.homepage;
 fs.writeFileSync(path.join(repository, 'manifest.json'), JSON.stringify(list));
 fs.writeFileSync(path.join(repository, 'manifest.json.minisig'), minisig(JSON.stringify(list)));
 
@@ -258,8 +260,10 @@ try {
         === 'group,Filter,false', 'the checkboxes are a group labelled Filter, without For:');
     check(await ui.eval(avail) === 'Hello v0.2.0 Any target / Local Test v1.0.0 Any target / One Rom Test v1.0.0 One ROM',
         `every extension sorted by name, with version and target (${await ui.eval(avail)})`);
-    check(await ui.eval(`[...document.querySelectorAll('ul.avail a.name')].find(a => a.textContent === 'Local Test').href`) === 'https://example.com/local-test',
-        'the name links to the source repository');
+    check(await ui.eval(`[...document.querySelectorAll('ul.avail a.name')].find(a => a.textContent === 'Local Test').href`) === 'https://example.com/local-test/about/',
+        'the name links to the homepage');
+    check(await ui.eval(`[...document.querySelectorAll('ul.avail .name')].find(e => e.textContent === 'One Rom Test').tagName`) === 'SPAN',
+        "without a homepage the name isn't a link");
     await shot(ui, 'add-extensions');
     await ui.eval(`(b => { b.click(); return true; })(document.querySelector('input[name=other]'))`);
     check(await ui.eval(`document.querySelector('.count').textContent`) === '4 of 4 available extensions',

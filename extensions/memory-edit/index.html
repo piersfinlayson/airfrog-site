@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airfrog Memory edit extension</title>
+<meta name="description" content="Read and write a microcontroller's memory.">
+<link rel="icon" type="image/png" href="../../images/favicon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<div id="header"></div>
+
+<main>
+
+<h1>Memory edit</h1>
+<p class="lede">An Airfrog extension for viewing and editing the microcontroller's memory.</p>
+
+<h2 id="installation">Installation</h2>
+<ol class="steps">
+  <li>Connect Airfrog to the microcontroller's SWD pins. To write flash, connect RUN and BOOTSEL too, and ensure <code>Board type</code> is set in the <code>Advanced</code> tab. See <a href="../../getting-started/#board">Getting started</a>.</li>
+  <li>In the <code>Extensions</code> tab select <code>Install extensions</code>.</li>
+  <li>Select <code>Install</code> for Memory edit, then <code>Open</code>. The memory at 0x20000000 is displayed by default.</li>
+</ol>
+
+<h2 id="reading">Reading</h2>
+<p>Enter an address in hex in <code>Go to</code> and select <code>Go</code>.</p>
+<p>Check <code>Live refresh</code> to refresh the displayed memory at each <code>Interval</code>.</p>
+<p>To save memory to a file, click and drag to select the bytes, then select <code>Save</code>.</p>
+
+<h2 id="editing">Editing</h2>
+<p>Select a byte and enter its new value. Edits aren't stored on the microcontroller until you select one of these buttons:</p>
+<table>
+  <tr><th>Button</th><th>Description</th></tr>
+  <tr><td>Write</td><td>Stores edits to RAM and registers while the firmware is running.</td></tr>
+  <tr><td>Write flash</td><td>Stores edits to an RP2040's or RP2350's flash. The microcontroller is reset into its bootloader, then reset again to run its firmware. Edits to RAM and registers are discarded.</td></tr>
+</table>
+<p>Some registers only support a single access size. Set <code>Access width</code> to that size in bytes before editing them.</p>
+
+<p><a href="https://github.com/piersfinlayson/airfrog-ext-memory-edit">Source code</a></p>
+
+</main>
+
+<div id="footer"></div>
+<script src="/js/site/header.js"></script>
+<script src="/js/site/footer.js"></script>
+</body>
+</html>

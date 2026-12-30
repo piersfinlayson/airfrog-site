@@ -7,6 +7,7 @@ are the header and footer every page loads.
 | Directory | Contents |
 |---|---|
 | `commissioning/` | airfrog.org/commissioning |
+| `extensions/` | airfrog.org/extensions |
 | `cli/` | airfrog.org/cli |
 | `web/` | airfrog.org/web |
 | `commissioning/vendor/` | esptool-js bundled into one ES module, which isn't committed, and its licences |

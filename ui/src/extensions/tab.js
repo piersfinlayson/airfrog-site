@@ -523,9 +523,9 @@ export class ExtensionsTab {
     }
 }
 
-/** An extension's name, linked to its source repository when that is on https. */
+/** An extension's name, linked to its homepage when that is on https. */
 function nameLink(m) {
-    const e = /^https:\/\//.test(m.source ?? '') ? link(m.source, m.display_name, { newTab: true })
+    const e = /^https:\/\//.test(m.homepage ?? '') ? link(m.homepage, m.display_name, { newTab: true })
         : h('span', {}, m.display_name);
     e.classList.add('name');
     return e;

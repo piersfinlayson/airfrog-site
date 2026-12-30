@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airfrog Watchdog extension</title>
+<meta name="description" content="Reset a microcontroller when its firmware hangs.">
+<link rel="icon" type="image/png" href="../../images/favicon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<div id="header"></div>
+
+<main>
+
+<h1>Watchdog</h1>
+<p class="lede">An Airfrog extension that resets the microcontroller when its firmware hangs.</p>
+<p>Your firmware increments a counter in RAM. Airfrog reads the counter over SWD and automatically resets the microcontroller when it stops changing.</p>
+
+<h2 id="counter">Counter</h2>
+<p>Add a 32-bit counter to your firmware and increment it regularly, for example in the main loop:</p>
+<pre><code>volatile uint32_t heartbeat;
+
+int main(void) {
+    while (1) {
+        heartbeat++;
+        // Your code
+    }
+}</code></pre>
+<p>Find the counter's address in the linker map file or using <code>arm-none-eabi-nm</code>.</p>
+
+<h2 id="installation">Installation</h2>
+<p class="warn"><strong>Warning:</strong> Watchdog starts as soon as it is installed. It will reset the microcontroller every 15 seconds until you set the counter's address in the extension's settings.</p>
+<ol class="steps">
+  <li>Connect Airfrog to the microcontroller's SWD and reset pins. See <a href="../../getting-started/#board">Getting started</a>.</li>
+  <li>In the <code>Extensions</code> tab select <code>Install extensions</code>.</li>
+  <li>Select <code>Install</code> for Watchdog, then <code>Open</code>.</li>
+  <li>Enter the counter's address in <code>Heartbeat address</code> and select <code>Save</code>.</li>
+</ol>
+<p>While the Watchdog tab is open, <code>Missed heartbeats</code> lists the last 10 times the counter didn't change or couldn't be read.</p>
+<p>Halting the microcontroller with a debugger stops the counter, so Watchdog will reset it. Remove the Watchdog extension before halting with a debugger.</p>
+
+<h2 id="settings">Settings</h2>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Description</th></tr>
+  <tr><td>Heartbeat address</td><td>0x20000100</td><td>Address of the 32-bit counter in hex.</td></tr>
+  <tr><td>Period (ms)</td><td>5000</td><td>Time between reads of the counter. Minimum 100.</td></tr>
+  <tr><td>Missed heartbeats before reset</td><td>3</td><td>Number of missed heartbeats in a row that resets the microcontroller. Minimum 1.</td></tr>
+</table>
+
+<p><a href="https://github.com/piersfinlayson/airfrog-ext-watchdog">Source code</a></p>
+
+</main>
+
+<div id="footer"></div>
+<script src="/js/site/header.js"></script>
+<script src="/js/site/footer.js"></script>
+</body>
+</html>

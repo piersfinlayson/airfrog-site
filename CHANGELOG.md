@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30
+
+- Extension names link to their homepage instead of their source.
+- Extension pages.
+
 ## 2026-12-29
 
 - Factory app and bootloader versions on the System page.

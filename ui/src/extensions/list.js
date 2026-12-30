@@ -69,7 +69,7 @@ export function uiAddress(ui, local) {
 export function checkMetadata(m) {
     const ok = m && typeof m === 'object' && isName(m.name) && isText(m.display_name) && isVersion(m.version)
         && typeof m.description === 'string' && typeof m.author === 'string'
-        && (m.source === undefined || typeof m.source === 'string')
+        && (m.homepage === undefined || typeof m.homepage === 'string')
         && Array.isArray(m.firmware) && m.firmware.every(isText)
         && (m.ui === undefined || typeof m.ui === 'string');
     return ok ? m : null;
