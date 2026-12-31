@@ -7,9 +7,16 @@
 // of the Rust crate airfrog-client.
 //
 //     const airfrog = await Airfrog.connectBridge('airfrog.local');
-//     await airfrog.resetBoot();
-//     const bootRom = await airfrog.waitForTarget(5000,
-//         t => t.offers(Service.PICOBOOT_RP2350_SWD));
+//     // Held so that no other client takes the target during the reboot.
+//     await airfrog.claim(5000);
+//     try {
+//         await airfrog.resetBoot();
+//         const bootRom = await airfrog.waitForTarget(5000,
+//             t => t.offers(Service.PICOBOOT_RP2350_SWD));
+//         await program(airfrog, bootRom);
+//     } finally {
+//         airfrog.release();
+//     }
 
 import {
     AirfrogError, AwpSocket, BRIDGE_KEY, CLAIM, CLOSE_PROTOCOL_ERROR, CONNECT_TIMEOUT_MS, ERROR, EXTENSION_KEY, EXT_CMD,

@@ -38,8 +38,15 @@ import { Airfrog, Service } from './airfrog.js';
 button.onclick = async () => {
     const airfrog = await Airfrog.connectBridge('airfrog.local');
     airfrog.addEventListener('close', (event) => show(event.detail.message));
-    await airfrog.resetBoot();
-    await airfrog.waitForTarget(5000, t => t.offers(Service.PICOBOOT_RP2350_SWD));
+    // Held so that no other client takes the target during the reboot.
+    await airfrog.claim(5000);
+    try {
+        await airfrog.resetBoot();
+        const bootRom = await airfrog.waitForTarget(5000, t => t.offers(Service.PICOBOOT_RP2350_SWD));
+        await program(airfrog, bootRom);
+    } finally {
+        airfrog.release();
+    }
 };
 ```
 
