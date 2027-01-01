@@ -386,6 +386,7 @@ rust = { type = "u16" }
 type = "CloseCode"
 [enums.close.values]
 GOING_AWAY = { value = 1001, comment = "WebSocket's going away, when Airfrog restarts or a client is silent." }
+INTERNAL_ERROR = { value = 1011, rust = false, js = false, comment = "WebSocket's internal error, when Airfrog has no memory for a client's message." }
 PROTOCOL_ERROR = { value = 4000 }
 BAD_COUNTER_OR_HMAC = { value = 4001 }
 LOGIN_FAILED = { value = 4002 }

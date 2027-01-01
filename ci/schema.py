@@ -527,11 +527,12 @@ def rust_type(e):
     out = rust_doc(e.comment)
     out += ['#[repr(transparent)]', '#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]',
             'pub struct %s(pub %s);' % (e.type, e.rust.get('type', 'u16')), '', 'impl %s {' % e.type]
-    for v in e.values:
+    values = [v for v in e.values if v['entry'].get('rust') is not False]
+    for v in values:
         out += rust_doc(v['entry'].get('comment'), '    ')
         out.append('    pub const %s: Self = Self(%s);' % (v['name'], e.number(v)))
     out += ['', '    /// Every value with a name.']
-    items = ['Self::%s' % v['name'] for v in e.values]
+    items = ['Self::%s' % v['name'] for v in values]
     # rustfmt's array_width: an array of up to 60 columns is on one line.
     if len(', '.join(items)) + 2 <= 60:
         out.append('    pub const ALL: &[Self] = &[%s];' % ', '.join(items))
@@ -539,7 +540,7 @@ def rust_type(e):
         out += ['    pub const ALL: &[Self] = &['] + ['        %s,' % i for i in items] + ['    ];']
     out += ['', '    /// The value\'s name, or `None` for a value without one.',
             '    pub const fn name(self) -> Option<&\'static str> {', '        match self.0 {']
-    out += ['            %s => Some("%s"),' % (e.number(v), v['name']) for v in e.values]
+    out += ['            %s => Some("%s"),' % (e.number(v), v['name']) for v in values]
     out += ['            _ => None,', '        }', '    }', '}', '']
     return out
 

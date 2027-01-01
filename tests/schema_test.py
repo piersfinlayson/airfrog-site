@@ -2,8 +2,9 @@
 fixed size or a length, an embedded structure has a length, only the fields
 of RUNS_TO_END run to the end of a message, the protocol document's variable
 fields have a length of their own, and a released format only gains fields at
-the end with a higher revision. Checks too that ci/release-firmware.py writes
-the released formats, with its manifest and signing replaced.
+the end with a higher revision. Checks too that airfrog-ext-api leaves out a
+value with rust = false, and that ci/release-firmware.py writes the released
+formats, with its manifest and signing replaced.
 
 Usage: python3 tests/schema_test.py
 """
@@ -68,6 +69,18 @@ for entry in ('rest', 'bytes', 'padded'):
 got = error(add_field('BOARD_ENTRY', {'name': 'extra', 'type': 'rest'}))
 check(got == "BOARD_ENTRY.extra runs to the end of the message and isn't in RUNS_TO_END",
       'a field that runs to the end and isn\'t in RUNS_TO_END fails (%s)' % got)
+
+
+def ext_api(**flags):
+    """airfrog-ext-api's module with a close code NEW that has flags."""
+    def change(data):
+        data['enums']['close']['values']['NEW'] = {'value': 4999, **flags}
+    return schema.ext_api_module(changed(change))
+
+
+module = ext_api(rust=False)
+check('NEW: Self = Self(4999)' in ext_api() and 'NEW' not in module and '4999' not in module,
+      'a value with rust = false is left out of airfrog-ext-api')
 
 
 def document(layout, sizes=None):
